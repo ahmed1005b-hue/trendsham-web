@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
+use App\Models\Shipment;
 use App\Services\OrderRefundCanceller;
+use App\Services\ParcelRefusal;
+use App\Services\StaffOrderSearch;
 use App\Services\StaffOrderStatusChanger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,9 +16,12 @@ use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
 {
-    public function index(Request $request)
+    /** نفس بحث وتصفية لوحة المدير في الموقع (StaffOrderSearch). */
+    public function index(Request $request, StaffOrderSearch $search)
     {
-        $orders = Order::with('user')->latest()->paginate(20);
+        $orders = $search->apply(Order::with('user', 'shipments'), $request->only(['q', 'view', 'status', 'payment', 'store', 'from', 'to']), canSeeArchive: true)
+            ->paginate(20)
+            ->withQueryString();
 
         return OrderResource::collection($orders);
     }
@@ -24,7 +30,24 @@ class OrderController extends Controller
     {
         $order->load('items.vendor', 'payment', 'shipments.shippingCompany', 'shipments.seller', 'user');
 
-        return new OrderResource($order);
+        return (new OrderResource($order))->forStaff();
+    }
+
+    /** الزبون رفض استلام طرد (نفس زر صفحة الطلب في الموقع). */
+    public function markRefused(Request $request, Order $order, Shipment $shipment, ParcelRefusal $refusal): OrderResource|JsonResponse
+    {
+        abort_unless($shipment->order_id === $order->id, 404);
+        abort_if(! $request->user()->isAdmin() && $order->archived_at, 404);
+
+        try {
+            $debt = $refusal->record($request->user(), $order, $shipment);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => __($e->getMessage())], 422);
+        }
+
+        return (new OrderResource($order->fresh(['items.vendor', 'payment', 'shipments.shippingCompany', 'shipments.seller', 'user'])))
+            ->forStaff()
+            ->additional(['message' => $refusal->successMessage($shipment, $debt)]);
     }
 
     /**
@@ -52,7 +75,7 @@ class OrderController extends Controller
             $order->shipments()->open()->update(['tracking_number' => $validated['tracking_number']]);
         }
 
-        return new OrderResource($order->fresh(['items.vendor', 'payment', 'shipments.shippingCompany', 'shipments.seller', 'user']));
+        return (new OrderResource($order->fresh(['items.vendor', 'payment', 'shipments.shippingCompany', 'shipments.seller', 'user'])))->forStaff();
     }
 
     /** إلغاء طلب مدفوع مع تسجيل رد المال (نفس زر لوحة المدير في الموقع). */
@@ -73,6 +96,6 @@ class OrderController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        return new OrderResource($order->fresh(['items.vendor', 'payment', 'shipments.shippingCompany', 'shipments.seller', 'user']));
+        return (new OrderResource($order->fresh(['items.vendor', 'payment', 'shipments.shippingCompany', 'shipments.seller', 'user'])))->forStaff();
     }
 }

@@ -48,10 +48,7 @@ class EmployeeWorkload
 
         return [
             'new_orders' => $workOrders()->whereIn('status', ['pending', 'paid'])->count(),
-            'late_orders' => $workOrders()
-                ->whereIn('status', ['pending', 'paid', 'processing'])
-                ->where('created_at', '<=', now()->subDays(self::LATE_AFTER_DAYS))
-                ->count(),
+            'late_orders' => app(StaffOrderSearch::class)->late($workOrders())->count(),
             'pending_products' => Product::query()->pendingReview()->count(),
             // محادثات بائعين فيها رسالة منهم لم يقرأها أحد من فريق المنصة
             'seller_support' => StaffConversation::query()->open()

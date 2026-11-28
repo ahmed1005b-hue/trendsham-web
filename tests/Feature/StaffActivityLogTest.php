@@ -89,6 +89,7 @@ class StaffActivityLogTest extends TestCase
     {
         $a = $this->tenant('a');
         $order = $this->cashOrder($a);
+        $order->update(['status' => 'cancelled']); // لا يُؤرشف إلا طلب انتهى العمل عليه
         $this->actingAs($this->employee, 'sanctum')->postJson("/api/v1/employee/orders/{$order->id}/archive")->assertOk();
         $this->actingAs($this->employee, 'sanctum')->postJson("/api/v1/employee/products/{$a['product']->id}/approve")->assertOk();
 
@@ -123,6 +124,7 @@ class StaffActivityLogTest extends TestCase
     public function test_the_log_keeps_the_name_after_the_account_is_deleted(): void
     {
         $order = $this->cashOrder($this->tenant('a'));
+        $order->update(['status' => 'cancelled']);
         $this->actingAs($this->employee, 'sanctum')->postJson("/api/v1/employee/orders/{$order->id}/archive")->assertOk();
 
         $this->employee->forceDelete();
@@ -148,6 +150,7 @@ class StaffActivityLogTest extends TestCase
     {
         $a = $this->tenant('a');
         $order = $this->cashOrder($a);
+        $order->update(['status' => 'cancelled']);
         $chat = ChatConversation::create(['user_id' => $a['customer']->id, 'status' => 'escalated', 'escalated_at' => now()]);
         $api = $this->actingAs($this->employee, 'sanctum');
 

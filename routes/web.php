@@ -380,6 +380,7 @@ Route::middleware(['auth', 'role:employee'])->prefix('employee')->name('employee
         Route::put('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.updateStatus');
         Route::post('/orders/{order}/parcels/{shipment}/refused', [AdminOrderController::class, 'markRefused'])->name('orders.refused');
         Route::post('/orders/{order}/archive', [AdminOrderController::class, 'archive'])->name('orders.archive');
+        Route::put('/orders/{order}/shipments/{shipment}', [AdminShipmentController::class, 'update'])->name('shipments.update');
     });
 
     Route::middleware('employee.section:products')->group(function () {

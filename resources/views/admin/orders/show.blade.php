@@ -149,11 +149,15 @@
                                 {{ __('الزبون رفض الاستلام') }}@if ($order->shipments->count() > 1) — <span translate="no">{{ $parcel->seller?->store_name }}</span>@endif</button>
                         </form>
                     @endforeach
-                    @if ($employeeMode && ! $order->archived_at)
+                    @if ($order->archived_at)
+                        <p class="small text-muted mt-3 mb-0"><i class="bi bi-archive" aria-hidden="true"></i> {{ __('أُرشف هذا الطلب في :date.', ['date' => $order->archived_at->format('Y-m-d')]) }}</p>
+                    @elseif ($employeeMode && $archiveBlocker === null)
                         <form action="{{ route('employee.orders.archive', $order) }}" method="POST" class="mt-3" data-confirm="أرشفة الطلب مع الاحتفاظ بسجله؟">
                             @csrf
                             <button class="btn btn-outline-secondary btn-sm w-100">أرشفة الطلب</button>
                         </form>
+                    @elseif ($employeeMode)
+                        <p class="small text-muted mt-3 mb-0"><i class="bi bi-archive" aria-hidden="true"></i> {{ $archiveBlocker }}</p>
                     @endif
                 </div>
             </div>
@@ -193,7 +197,7 @@
                 </div>
             @endif
 
-            @if (! $employeeMode && $order->shipments->isNotEmpty())
+            @if ($order->shipments->isNotEmpty())
                 @foreach ($order->shipments as $shipment)
                     <div class="card mb-3">
                         <div class="card-body">
@@ -208,7 +212,11 @@
                                     · <span class="text-danger">{{ __('رفض الزبون الاستلام') }}</span>
                                 @endif
                             </p>
-                            <form action="{{ route('admin.shipments.update', [$order, $shipment]) }}" method="POST">
+                            @php
+                                $parcelShipped = (\App\Shipping\ParcelService::RANK[$shipment->status] ?? 0) >= 2;
+                                $parcelLocked = ! $shipment->isOpen() || $shipment->status === 'delivered';
+                            @endphp
+                            <form action="{{ route($employeeMode ? 'employee.shipments.update' : 'admin.shipments.update', [$order, $shipment]) }}" method="POST" data-parcel-form>
                                 @csrf @method('PUT')
                                 <div class="mb-2">
                                     <label class="form-label small">شركة الشحن</label>
@@ -225,21 +233,60 @@
                                 </div>
                                 <div class="mb-2">
                                     <label class="form-label small">{{ __('حالة الطرد') }}</label>
-                                    <select name="status" class="form-select form-select-sm" @disabled(! $shipment->isOpen())>
+                                    <select name="status" class="form-select form-select-sm" data-parcel-status @disabled($parcelLocked)>
                                         @foreach (\Illuminate\Support\Arr::except(\App\Models\Shipment::STATUS_LABELS, $shipment->status === 'returned' ? [] : ['returned']) as $value => $label)
+                                            @continue($value === 'cancelled' && $parcelShipped && $shipment->status !== 'cancelled')
                                             <option value="{{ $value }}" @selected($shipment->status === $value)>{{ __($label) }}</option>
                                         @endforeach
                                     </select>
-                                    @unless ($shipment->isOpen())
+                                    @if ($parcelLocked)
                                         <input type="hidden" name="status" value="{{ $shipment->status }}">
-                                    @endunless
+                                        @if ($shipment->status === 'delivered')
+                                            <p class="small text-muted mt-1 mb-0">{{ __(\App\Http\Controllers\Admin\ShipmentController::DELIVERED_MESSAGE) }}</p>
+                                        @endif
+                                    @endif
+                                </div>
+                                <div class="mb-2" data-parcel-reason hidden>
+                                    <label class="form-label small mb-1" for="f-parcel-reason-{{ $shipment->id }}">{{ __('سبب إلغاء الطرد (يصل للزبون والبائع)') }}</label>
+                                    <textarea name="reason" id="f-parcel-reason-{{ $shipment->id }}" rows="2" maxlength="500" class="form-control form-control-sm"></textarea>
                                 </div>
                                 <button class="btn btn-sm btn-primary w-100">{{ __('حفظ بيانات الطرد') }}</button>
                             </form>
                         </div>
                     </div>
                 @endforeach
+                <script>
+                document.querySelectorAll('[data-parcel-form]').forEach((form) => {
+                    const select = form.querySelector('[data-parcel-status]');
+                    const box = form.querySelector('[data-parcel-reason]');
+                    const sync = () => { const c = select.value === 'cancelled' && !select.disabled && select.dataset.from !== 'cancelled'; box.hidden = !c; box.querySelector('textarea').required = c; };
+                    select.dataset.from = select.value;
+                    select.addEventListener('change', sync); sync();
+                });
+                </script>
             @endif
+        </div>
+
+        <div class="col-12">
+            <div class="card" data-order-timeline>
+                <div class="card-body">
+                    <h2 class="h6 mb-3"><i class="bi bi-clock-history" aria-hidden="true"></i> {{ __('السجل الزمني للطلب') }}</h2>
+                    <ol class="list-unstyled mb-0">
+                        @foreach ($timeline as $event)
+                            <li class="d-flex gap-2 py-2 {{ $loop->last ? '' : 'border-bottom' }}">
+                                <i class="bi {{ $event['icon'] }} text-muted" aria-hidden="true"></i>
+                                <div class="flex-grow-1">
+                                    <div class="small">{{ $event['text'] }}</div>
+                                    @if ($event['by'])
+                                        <div class="small text-muted">{{ $event['by'] }}</div>
+                                    @endif
+                                </div>
+                                <time class="small text-muted text-nowrap" datetime="{{ $event['at']->toIso8601String() }}">{{ $event['at']->format('Y-m-d H:i') }}</time>
+                            </li>
+                        @endforeach
+                    </ol>
+                </div>
+            </div>
         </div>
     </div>
 </div>

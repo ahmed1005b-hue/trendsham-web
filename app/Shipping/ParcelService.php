@@ -115,10 +115,11 @@ class ParcelService
      * يغيّر طرداً واحداً (البائع أو الإدارة) ثم يحسب حالة الطلب.
      *
      * @param  callable(Shipment, Order): void|null  $guard  قواعد إضافية تُفحص على الحالة المقفولة
+     * @param  string|null  $note  يُضاف لإشعار الزبون (سبب الإلغاء مثلاً)
      *
      * @throws \DomainException
      */
-    public function change(Shipment $parcel, string $to, ?callable $guard = null): Shipment
+    public function change(Shipment $parcel, string $to, ?callable $guard = null, ?string $note = null): Shipment
     {
         $result = DB::transaction(function () use ($parcel, $to, $guard) {
             $order = Order::whereKey($parcel->order_id)->lockForUpdate()->firstOrFail();
@@ -150,7 +151,8 @@ class ParcelService
             AppNotification::send($parcel->order->user_id, 'shipment_updated',
                 'تحديث على طلبك #'.$parcel->order->order_number,
                 'طرد '.($parcel->seller?->store_name ?? 'المتجر').': '.$parcel->statusLabel()
-                    .($parcel->tracking_number ? ' - رقم التتبع: '.$parcel->tracking_number : ''),
+                    .($parcel->tracking_number ? ' - رقم التتبع: '.$parcel->tracking_number : '')
+                    .($note ? ' — '.$note : ''),
                 route('customer.orders.show', $parcel->order_id));
         }
 

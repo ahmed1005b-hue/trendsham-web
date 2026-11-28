@@ -3,11 +3,23 @@
 namespace App\Http\Resources;
 
 use App\Loyalty\Models\LoyaltyTransaction;
+use App\Services\OrderArchiver;
+use App\Services\OrderTimeline;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class OrderResource extends JsonResource
 {
+    /** صفحة الطلب للمدير والموظف: السجل الزمني وهل يُؤرشف. */
+    private bool $staffView = false;
+
+    public function forStaff(): static
+    {
+        $this->staffView = true;
+
+        return $this;
+    }
+
     public function toArray(Request $request): array
     {
         $payment = $this->whenLoaded('payment') ? $this->payment : $this->payment()->first();
@@ -55,6 +67,8 @@ class OrderResource extends JsonResource
                 ? ShipmentResource::collection($this->shipments)
                 : ShipmentResource::collection($this->relationLoaded('shipment') && $this->shipment ? collect([$this->shipment]) : collect()),
             'created_at' => $this->created_at,
+            'timeline' => $this->when($this->staffView, fn () => app(OrderTimeline::class)->forApi($this->resource)),
+            'archive_blocker' => $this->when($this->staffView, fn () => $this->archived_at ? null : app(OrderArchiver::class)->blocker($this->resource)),
         ];
     }
 }

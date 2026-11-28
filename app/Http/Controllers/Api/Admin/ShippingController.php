@@ -53,7 +53,7 @@ class ShippingController extends WebShipmentController
             return response()->json(['message' => __($e->getMessage())], 422);
         }
 
-        return new OrderResource($order->fresh(['items.vendor', 'payment', 'shipments.shippingCompany', 'shipments.seller', 'user']));
+        return (new OrderResource($order->fresh(['items.vendor', 'payment', 'shipments.shippingCompany', 'shipments.seller', 'user'])))->forStaff();
     }
 
     private function company(ShippingCompany $c): array

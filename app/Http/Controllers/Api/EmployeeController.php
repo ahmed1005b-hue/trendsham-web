@@ -8,8 +8,10 @@ use App\Http\Resources\ProductResource;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\EmployeeWorkload;
+use App\Services\OrderArchiver;
 use App\Services\ProductVariantSync;
 use App\Services\StaffActivityLog;
+use App\Services\StaffOrderSearch;
 use App\Services\StaffOrderStatusChanger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,10 +28,13 @@ class EmployeeController extends Controller
         ]);
     }
 
-    public function orders()
+    /** نفس بحث وتصفية لوحة الموظف في الموقع (بلا الأرشيف). */
+    public function orders(Request $request, StaffOrderSearch $search)
     {
         return OrderResource::collection(
-            Order::with('user')->whereNull('archived_at')->latest()->paginate(20)
+            $search->apply(Order::with('user', 'shipments'), $request->only(['q', 'view', 'status', 'payment', 'store', 'from', 'to']), canSeeArchive: false)
+                ->paginate(20)
+                ->withQueryString()
         );
     }
 
@@ -38,7 +43,7 @@ class EmployeeController extends Controller
         abort_if($order->archived_at, 404);
         $order->load('items.vendor', 'payment', 'shipments.shippingCompany', 'shipments.seller', 'user');
 
-        return new OrderResource($order);
+        return (new OrderResource($order))->forStaff();
     }
 
     /** نفس قواعد لوحة الموظف في الموقع (StaffOrderStatusChanger). */
@@ -58,14 +63,15 @@ class EmployeeController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        return new OrderResource($order->fresh(['items', 'payment', 'shipments.shippingCompany', 'shipments.seller']));
+        return (new OrderResource($order->fresh(['items.vendor', 'payment', 'shipments.shippingCompany', 'shipments.seller', 'user'])))->forStaff();
     }
 
-    public function archiveOrder(Request $request, Order $order)
+    public function archiveOrder(Request $request, Order $order, OrderArchiver $archiver): JsonResponse
     {
-        if ($order->archived_at === null) {
-            $order->update(['archived_at' => now()]);
-            app(StaffActivityLog::class)->order($request->user(), 'order.archive', $order);
+        try {
+            $archiver->archive($request->user(), $order);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
         }
 
         return response()->json(['message' => 'تمت أرشفة الطلب مع الاحتفاظ بسجله.']);

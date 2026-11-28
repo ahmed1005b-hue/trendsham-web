@@ -26,6 +26,8 @@ class StaffActivity extends Model
         'order.cancel' => 'ألغى الطلب :order — السبب: :reason',
         'order.refund_cancel' => 'ألغى الطلب المدفوع :order وردّ :amount ل.س للزبون (:method) — السبب: :reason',
         'order.archive' => 'أرشف الطلب :order',
+        'order.parcel_status' => 'غيّر حالة طرد «:store» في الطلب :order إلى «:state»',
+        'order.parcel_cancel' => 'ألغى طرد «:store» في الطلب :order — السبب: :reason',
         'payment.paid' => 'أكّد دفع الطلب :order يدوياً',
         'payment.failed' => 'علّم دفع الطلب :order كفاشل',
         'order.refused' => 'سجّل رفض استلام طرد في الطلب :order',
@@ -116,7 +118,7 @@ class StaffActivity extends Model
                 $key === 'sections' => collect(explode(',', (string) $value))
                     ->map(fn (string $section) => __(User::EMPLOYEE_SECTIONS[$section] ?? $section))
                     ->implode('، '),
-                $key === 'what' => __((string) $value),
+                in_array($key, ['what', 'state'], true) => __((string) $value),
                 $key === 'method' => __(OrderRefundCanceller::METHODS[$value] ?? (string) $value),
                 $key === 'item' => $value === '' ? '' : ' «'.$value.'»',
                 default => (string) $value,

@@ -19,8 +19,8 @@
 
     @php
         $tiles = [
-            ['route' => 'employee.orders.index', 'icon' => 'bi-bag-check', 'label' => __('طلبات جديدة'), 'hint' => __('طلبات وصلت للبائعين ولم تُجهَّز بعد.'), 'key' => 'new_orders', 'count' => $counts['new_orders'] ?? 0],
-            ['route' => 'employee.orders.index', 'icon' => 'bi-hourglass-split', 'label' => __('طلبات متأخرة'), 'hint' => __('لم تُشحن بعد أكثر من :days أيام.', ['days' => \App\Services\EmployeeWorkload::LATE_AFTER_DAYS]), 'key' => 'late_orders', 'count' => $counts['late_orders'] ?? 0, 'alert' => true],
+            ['route' => 'employee.orders.index', 'params' => ['view' => 'new'], 'icon' => 'bi-bag-check', 'label' => __('طلبات جديدة'), 'hint' => __('طلبات وصلت للبائعين ولم تُجهَّز بعد.'), 'key' => 'new_orders', 'count' => $counts['new_orders'] ?? 0],
+            ['route' => 'employee.orders.index', 'params' => ['view' => 'late'], 'icon' => 'bi-hourglass-split', 'label' => __('طلبات متأخرة'), 'hint' => __('لم تُشحن بعد أكثر من :days أيام.', ['days' => \App\Services\EmployeeWorkload::LATE_AFTER_DAYS]), 'key' => 'late_orders', 'count' => $counts['late_orders'] ?? 0, 'alert' => true],
             ['route' => 'employee.products.index', 'params' => ['filter' => 'pending'], 'icon' => 'bi-clipboard-check', 'label' => __('منتجات تنتظر المراجعة'), 'hint' => __('اقبلها أو ارفضها مع ذكر السبب.'), 'key' => 'pending_products', 'count' => $counts['pending_products'] ?? 0],
             ['route' => 'employee.assistant-chats.index', 'icon' => 'bi-chat-dots', 'label' => __('محادثات العملاء'), 'hint' => __('عملاء طلبوا التحدث مع موظف.'), 'key' => 'customer_chats', 'count' => $counts['customer_chats'] ?? 0, 'alert' => true],
             ['route' => 'employee.support.index', 'icon' => 'bi-headset', 'label' => __('دعم البائعين'), 'hint' => __('رسائل بائعين لم تُقرأ بعد.'), 'key' => 'seller_support', 'count' => $counts['seller_support'] ?? 0],

@@ -352,6 +352,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/orders/{order}', [EmployeeController::class, 'showOrder']);
             Route::put('/orders/{order}/status', [EmployeeController::class, 'updateOrderStatus']);
             Route::post('/orders/{order}/archive', [EmployeeController::class, 'archiveOrder']);
+            Route::post('/orders/{order}/parcels/{shipment}/refused', [AdminOrderController::class, 'markRefused']);
+            Route::put('/orders/{order}/shipments/{shipment}', [AdminShippingController::class, 'update']);
+            Route::get('/shipping-companies', [AdminShippingController::class, 'companies']);
         });
 
         Route::middleware('employee.section:products')->group(function () {
@@ -422,6 +425,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/orders/{order}', [AdminOrderController::class, 'show']);
         Route::put('/orders/{order}/status', [AdminOrderController::class, 'updateStatus']);
         Route::post('/orders/{order}/cancel-refund', [AdminOrderController::class, 'cancelWithRefund']);
+        Route::post('/orders/{order}/parcels/{shipment}/refused', [AdminOrderController::class, 'markRefused']);
 
         Route::get('/withdrawals', [AdminWithdrawalController::class, 'index']);
         Route::post('/withdrawals/{withdrawalRequest}/approve', [AdminWithdrawalController::class, 'approve']);
