@@ -136,7 +136,8 @@ class ParcelService
                 return [$locked, false];
             }
             if ($to === 'cancelled') {
-                $this->assertNoOpenReturn($order);
+                // مرتجع مفتوح على طرد متجر آخر لا يمنع إلغاء هذا الطرد
+                $this->assertNoOpenReturn($order, (int) $locked->seller_profile_id);
             }
 
             $this->move($order, $locked, $to, partial: true);
@@ -310,10 +311,12 @@ class ParcelService
         };
     }
 
-    private function assertNoOpenReturn(Order $order): void
+    private function assertNoOpenReturn(Order $order, ?int $sellerProfileId = null): void
     {
-        $open = $order->returnRequests()->where(fn ($q) => $q->whereIn('status', ReturnRequest::OPEN)
-            ->orWhere(fn ($disputable) => $disputable->where('status', 'rejected')->where('dispute_by', '>', now())))->exists();
+        $open = $order->returnRequests()
+            ->when($sellerProfileId, fn ($q) => $q->where('seller_profile_id', $sellerProfileId))
+            ->where(fn ($q) => $q->whereIn('status', ReturnRequest::OPEN)
+                ->orWhere(fn ($disputable) => $disputable->where('status', 'rejected')->where('dispute_by', '>', now())))->exists();
         if ($open) {
             throw new \DomainException('لا يمكن إلغاء الطلب وعليه طلب إرجاع مفتوح.');
         }

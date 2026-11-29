@@ -3899,5 +3899,9 @@
     "رُدّ لك :amount ل.س (:method).": ":amount SYP size iade edildi (:method).",
     "لا يُؤكَّد دفع طلب ملغى.": "İptal edilmiş siparişin ödemesi onaylanamaz.",
     "أُعيد لك :amount ل.س إلى رصيد الهدايا، تستخدمه في طلبك القادم.": ":amount SYP bir sonraki siparişiniz için hediye bakiyenize iade edildi.",
-    "ردّ :amount ل.س للزبون عن دفعة زائدة في الطلب :order (:method)": ":order siparişindeki fazla ödeme için müşteriye :amount SYP iade etti (:method)"
+    "ردّ :amount ل.س للزبون عن دفعة زائدة في الطلب :order (:method)": ":order siparişindeki fazla ödeme için müşteriye :amount SYP iade etti (:method)",
+    "مرتجع :number ينتظر الاسترداد": ":number numaralı iade, para iadesini bekliyor",
+    "استلم البائع المنتج المرتجع. ردّ المبلغ للزبون وسجّله.": "Satıcı iade edilen ürünü teslim aldı. Müşteriye ödemeyi iade edin ve kaydedin.",
+    "تذكير: مرتجع :number ينتظر الاسترداد": "Hatırlatma: :number numaralı iade, para iadesini bekliyor",
+    "استُلم المنتج منذ أيام والزبون ما زال ينتظر ماله.": "Ürün günler önce teslim alındı ve müşteri hâlâ parasını bekliyor."
 }

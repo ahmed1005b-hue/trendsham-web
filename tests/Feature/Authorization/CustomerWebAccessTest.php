@@ -106,6 +106,8 @@ class CustomerWebAccessTest extends TestCase
         $this->assertSame(2, $a['cartItem']->fresh()->quantity);
 
         $this->get('/customer/returns/'.$a['returnRequest']->getRouteKey())->assertOk();
+        // كل متجر يُرجَع بعد وصول طرده هو: طرد الطلب المُسلَّم مُسلَّم
+        $a['shipment']->update(['status' => 'delivered']);
         // الإرجاع المفتوح يحجز البند؛ بعد سحبه يصبح البند قابلاً للإرجاع من جديد.
         $this->get('/customer/orders/'.$a['order']->getRouteKey().'/returns/create')->assertNotFound();
         $this->post('/customer/returns/'.$a['returnRequest']->getRouteKey().'/withdraw')->assertRedirect();

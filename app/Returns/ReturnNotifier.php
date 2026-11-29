@@ -56,6 +56,16 @@ class ReturnNotifier
     public function received(ReturnRequest $request): void
     {
         $this->toCustomer($request, 'return_received', $this->title('استلم البائع المنتج المرتجع :number', $request));
+        // ردّ المال للمدير وحده: يعرف فوراً أن زبوناً ينتظر
+        $this->toAdmins($request, 'return_awaiting_refund', $this->title('مرتجع :number ينتظر الاسترداد', $request),
+            'استلم البائع المنتج المرتجع. ردّ المبلغ للزبون وسجّله.');
+    }
+
+    /** تذكير يومي بمرتجع مستلَم لم يُسترد ثمنه بعد. */
+    public function awaitingRefund(ReturnRequest $request): void
+    {
+        $this->toAdmins($request, 'return_awaiting_refund', $this->title('تذكير: مرتجع :number ينتظر الاسترداد', $request),
+            'استُلم المنتج منذ أيام والزبون ما زال ينتظر ماله.');
     }
 
     public function refunded(ReturnRequest $request): void

@@ -112,7 +112,9 @@ class CreateReturnTest extends TestCase
 
     public function test_rejects_undelivered_or_cancelled_order(): void
     {
+        // كل متجر يُرجَع بعد وصول طرده هو: الطرد نفسه لم يُسلَّم بعد
         $this->order->forceFill(['status' => 'shipped'])->save();
+        $this->order->shipments()->update(['status' => 'shipped']);
         $this->assertRejected('لا يمكن إرجاع طلب لم يُسلَّم.', fn () => $this->create([$this->line->id => 1], order: $this->order->fresh()));
 
         $this->order->forceFill(['status' => 'cancelled'])->save();

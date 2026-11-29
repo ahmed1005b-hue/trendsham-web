@@ -3898,5 +3898,9 @@
     "رُدّ لك :amount ل.س (:method).": ":amount SYP was returned to you (:method).",
     "لا يُؤكَّد دفع طلب ملغى.": "A cancelled order cannot be marked paid.",
     "أُعيد لك :amount ل.س إلى رصيد الهدايا، تستخدمه في طلبك القادم.": ":amount SYP went back to your gift balance for your next order.",
-    "ردّ :amount ل.س للزبون عن دفعة زائدة في الطلب :order (:method)": "Refunded :amount SYP to the customer for an extra payment on order :order (:method)"
+    "ردّ :amount ل.س للزبون عن دفعة زائدة في الطلب :order (:method)": "Refunded :amount SYP to the customer for an extra payment on order :order (:method)",
+    "مرتجع :number ينتظر الاسترداد": "Return :number is waiting for a refund",
+    "استلم البائع المنتج المرتجع. ردّ المبلغ للزبون وسجّله.": "The seller received the returned product. Refund the customer and record it.",
+    "تذكير: مرتجع :number ينتظر الاسترداد": "Reminder: return :number is waiting for a refund",
+    "استُلم المنتج منذ أيام والزبون ما زال ينتظر ماله.": "The product was received days ago and the customer is still waiting for their money."
 }

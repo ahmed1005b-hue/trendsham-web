@@ -3,6 +3,7 @@
 namespace App\Returns;
 
 use App\Models\OrderItem;
+use App\Models\Shipment;
 use App\Returns\Models\ReturnItem;
 use App\Returns\Models\ReturnRequest;
 
@@ -52,9 +53,9 @@ class RefundCalculator
     }
 
     /**
-     * أجرة التوصيل التي يحملها $request إن اكتمل به الآن إرجاع كل وحدات الطلب (القسم 5 و10.3):
-     * طلب من متجر واحد، وكل وحداته مُرجعة بسبب خطأ البائع في مرتجعات مستلمة/مستردة إضافة إلى $request نفسه،
-     * ولم يُسترد شحن الطلب سابقاً (تلقائياً أو إضافة من المدير).
+     * أجرة التوصيل التي يحملها $request إن اكتمل به الآن إرجاع كل وحدات طرد متجره بخطأ البائع:
+     * أجرة شحن ذلك الطرد وحده (كل متجر منفصل في الشحن). طلب قديم بلا طرود: أجرة الطلب إن كان من متجر واحد.
+     * لا تُعاد مرتين لنفس المتجر في الطلب (تلقائياً أو إضافةً من المدير).
      *
      * تُحسب عند الاستلام تحت قفل صف الطلب (ReturnSettlement::apply)، فالمرتجعات المفتوحة لا تُحتسب.
      */
@@ -65,20 +66,42 @@ class RefundCalculator
         }
 
         $order = $request->order;
+        $sellerId = (int) $request->seller_profile_id;
+        $parcelFee = Shipment::where('order_id', $order->id)->where('seller_profile_id', $sellerId)->value('shipping_fee');
         $items = $order->items()->get(['id', 'vendor_id', 'quantity']);
-        if ($items->pluck('vendor_id')->unique()->count() !== 1 || $this->orderShippingRefunded($order->id)) {
+        if ($parcelFee === null && $items->pluck('vendor_id')->unique()->count() !== 1) {
+            return 0;
+        }
+        if ($this->shippingRefundedFor($order->id, $sellerId)) {
             return 0;
         }
 
+        $storeItems = $items->where('vendor_id', $sellerId);
         $covered = ReturnItem::query()
-            ->whereIn('order_item_id', $items->pluck('id'))
+            ->whereIn('order_item_id', $storeItems->pluck('id'))
             ->whereHas('returnRequest', fn ($q) => $q->where(function ($w) use ($request) {
                 $w->where(fn ($settled) => $settled->whereIn('status', ReturnRequest::SETTLED)->whereIn('reason', ReturnRequest::SELLER_FAULT))
                     ->orWhere('id', $request->id);
             }))
             ->sum('quantity');
 
-        return (int) $covered >= (int) $items->sum('quantity') ? (int) $order->shipping_fee : 0;
+        if ((int) $covered < (int) $storeItems->sum('quantity')) {
+            return 0;
+        }
+
+        return (int) ($parcelFee ?? $order->shipping_fee);
+    }
+
+    /** هل استُرد شحن طرد هذا المتجر في الطلب سابقاً (عبر أحد مرتجعاته المستلمة/المستردة)؟ */
+    public function shippingRefundedFor(int $orderId, int $sellerProfileId): bool
+    {
+        return ReturnRequest::where('order_id', $orderId)
+            ->where('seller_profile_id', $sellerProfileId)
+            ->whereIn('status', ReturnRequest::SETTLED)
+            ->with('refund')
+            ->get()
+            ->contains(fn (ReturnRequest $r) => $r->shipping_refund > 0
+                || ($r->refund !== null && $r->refund->amount > $r->refund_amount));
     }
 
     /**

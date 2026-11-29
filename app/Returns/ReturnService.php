@@ -6,6 +6,7 @@ use App\GiftCards\GiftCardService;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\SellerProfile;
+use App\Models\Shipment;
 use App\Models\User;
 use App\Returns\Models\ReturnRefund;
 use App\Returns\Models\ReturnRequest;
@@ -23,6 +24,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class ReturnService
 {
     public const MAX_PHOTOS = 5;
+
+    /** بعد كم يوم من الاستلام يُذكَّر المدير بمرتجع لم يُسترد ثمنه. */
+    public const REFUND_REMINDER_DAYS = 2;
 
     public function __construct(
         private readonly ReturnSettings $settings,
@@ -68,10 +72,13 @@ class ReturnService
         return $request;
     }
 
-    /** الكمية القابلة للإرجاع الآن لبند: الطلب مُسلَّم، والبند مُسوّى ضمن المهلة، والباقي بعد المحجوز. */
+    /**
+     * الكمية القابلة للإرجاع الآن لبند: طرد متجره مُسلَّم (لا ينتظر بقية طرود الطلب)،
+     * والبند مُسوّى ضمن المهلة، والباقي بعد المحجوز.
+     */
     public function returnableQuantity(OrderItem $item): int
     {
-        if ($item->order?->status !== 'delivered' || $item->commission_settled_at === null) {
+        if ($item->order?->status === 'cancelled' || $item->commission_settled_at === null || ! $this->parcelDelivered($item)) {
             return 0;
         }
         if (Carbon::parse($item->commission_settled_at)->addDays($this->settings->windowDays())->isPast()) {
@@ -79,6 +86,36 @@ class ReturnService
         }
 
         return max(0, (int) $item->quantity - $item->heldReturnQuantity());
+    }
+
+    /**
+     * هل سُلّم طرد متجر هذا البند؟ كل متجر يُرجَع بعد وصول طرده هو، لا بعد وصول الطلب كله
+     * (مدة الإرجاع تبدأ من تسليم الطرد). طلب قديم بلا طرود: حالة الطلب نفسه.
+     */
+    private function parcelDelivered(OrderItem $item): bool
+    {
+        $parcelStatus = Shipment::where('order_id', $item->order_id)
+            ->where('seller_profile_id', $item->vendor_id)->value('status');
+
+        return $parcelStatus !== null ? $parcelStatus === 'delivered' : $item->order?->status === 'delivered';
+    }
+
+    /**
+     * مرتجعات استلمها البائع ولم يُسجَّل استردادها بعد مضي يومين: تذكير يومي للمدير
+     * (الزبون ينتظر ماله).
+     *
+     * @return int عدد المرتجعات المذكورة
+     */
+    public function remindAwaitingRefund(): int
+    {
+        $waiting = ReturnRequest::where('status', 'received')
+            ->where('received_at', '<=', now()->subDays(self::REFUND_REMINDER_DAYS))
+            ->get();
+        foreach ($waiting as $request) {
+            $this->notify(fn () => $this->notifier->awaitingRefund($request));
+        }
+
+        return $waiting->count();
     }
 
     /**
@@ -125,7 +162,8 @@ class ReturnService
             if ($items->count() !== count($lines)) {
                 throw new \DomainException('بعض المنتجات المختارة لا تخص هذا الطلب.');
             }
-            if ($lockedOrder->status !== 'delivered' || $items->contains(fn (OrderItem $item) => $item->commission_settled_at === null)) {
+            if ($lockedOrder->status === 'cancelled'
+                || $items->contains(fn (OrderItem $item) => $item->commission_settled_at === null || ! $this->parcelDelivered($item))) {
                 throw new \DomainException('لا يمكن إرجاع طلب لم يُسلَّم.');
             }
             $windowDays = $this->settings->windowDays();

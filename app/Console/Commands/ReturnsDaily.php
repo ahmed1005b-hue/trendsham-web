@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use App\Returns\ReturnService;
 use Illuminate\Console\Command;
 
-/** المهمة اليومية للمرتجعات: تصعيد الطلبات التي لم يرد عليها البائع وإغلاق المنتهية مهلتها. آمنة للتكرار. */
+/** المهمة اليومية للمرتجعات: تصعيد ما لم يرد عليه البائع، إغلاق المنتهية مهلتها، وتذكير المدير بما ينتظر الاسترداد. */
 class ReturnsDaily extends Command
 {
     protected $signature = 'returns:daily';
@@ -15,8 +15,9 @@ class ReturnsDaily extends Command
     public function handle(ReturnService $service): int
     {
         $result = $service->runDaily();
+        $reminded = $service->remindAwaitingRefund();
 
-        $this->info("صُعِّد {$result['escalated']} طلب وأُغلق {$result['closed']} طلب.");
+        $this->info("صُعِّد {$result['escalated']} طلب وأُغلق {$result['closed']} طلب، وذُكّر المدير بـ {$reminded} مرتجع ينتظر الاسترداد.");
 
         return self::SUCCESS;
     }
