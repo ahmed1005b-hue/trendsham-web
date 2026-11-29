@@ -3853,5 +3853,8 @@
     "أُلغي الطرد": "Paket iptal edildi",
     "طلب الزبون إرجاعاً :number": "Müşteri :number iadesini talep etti",
     "غيّر حالة طرد «:store» في الطلب :order إلى «:state»": "\":store\" paketinin durumunu :order siparişinde \":state\" olarak değiştirdi",
-    "ألغى طرد «:store» في الطلب :order — السبب: :reason": ":order siparişinde \":store\" paketini iptal etti — neden: :reason"
+    "ألغى طرد «:store» في الطلب :order — السبب: :reason": ":order siparişinde \":store\" paketini iptal etti — neden: :reason",
+    "و:n غيرها": "ve :n tane daha",
+    "طرود متأخرة: :n لم تُشحن بعد": "Geciken paketler: :n tanesi henüz gönderilmedi",
+    "مضى أكثر من :days أيام على هذه الطلبات ولم تُشحن: :orders. جهّزها واشحنها، أو ألغِ ما لا تستطيع تجهيزه حتى يعرف الزبون.": "Bu siparişlerin üzerinden :days günden fazla geçti ve henüz gönderilmedi: :orders. Hazırlayıp gönderin ya da hazırlayamadıklarınızı iptal edin ki müşteri bilgilensin."
 }

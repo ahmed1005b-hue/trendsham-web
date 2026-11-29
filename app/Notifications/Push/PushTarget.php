@@ -17,6 +17,7 @@ final class PushTarget
     private const PATTERNS = [
         '#^customer/orders/(\d+)$#' => ['order', true],
         '#^seller/orders/(\d+)$#' => ['seller_order', true],
+        '#^seller/orders$#' => ['seller_order', null],
         '#^customer/returns/(\d+)$#' => ['return', true],
         '#^seller/returns/(\d+)$#' => ['seller_return', true],
         '#^(?:customer|seller)/conversations/(\d+)$#' => ['conversation', true],

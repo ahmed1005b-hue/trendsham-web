@@ -57,6 +57,8 @@ Schedule::command('db:backup')->dailyAt('03:30')->withoutOverlapping();
 
 // تذكير أسبوعي للمتاجر التي عليها دين للمنصة (عمولات طلبات حصّلت ثمنها بنفسها)
 Schedule::command('sellers:remind-debts')->weeklyOn(6, '11:00');
+// تنبيه يومي لكل متجر بطروده التي لم يشحنها بعد مضي ثلاثة أيام
+Schedule::command('sellers:remind-late-parcels')->dailyAt('10:00')->withoutOverlapping();
 
 // طوارئ: المدير فقد هاتفه ورموز الاسترداد. يُشغَّل على الخادم فقط (يحتاج دخولاً إلى الجهاز نفسه).
 Artisan::command('two-factor:reset {email}', function (string $email) {

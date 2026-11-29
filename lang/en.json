@@ -3852,5 +3852,8 @@
     "أُلغي الطرد": "The parcel was cancelled",
     "طلب الزبون إرجاعاً :number": "The customer requested return :number",
     "غيّر حالة طرد «:store» في الطلب :order إلى «:state»": "Changed the \":store\" parcel in order :order to \":state\"",
-    "ألغى طرد «:store» في الطلب :order — السبب: :reason": "Cancelled the \":store\" parcel in order :order — reason: :reason"
+    "ألغى طرد «:store» في الطلب :order — السبب: :reason": "Cancelled the \":store\" parcel in order :order — reason: :reason",
+    "و:n غيرها": "and :n more",
+    "طرود متأخرة: :n لم تُشحن بعد": "Late parcels: :n not shipped yet",
+    "مضى أكثر من :days أيام على هذه الطلبات ولم تُشحن: :orders. جهّزها واشحنها، أو ألغِ ما لا تستطيع تجهيزه حتى يعرف الزبون.": "More than :days days have passed and these orders are not shipped yet: :orders. Prepare and ship them, or cancel what you cannot prepare so the customer knows."
 }
