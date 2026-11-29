@@ -70,6 +70,13 @@
                                 <label for="closure-delete-password" class="form-label small">كلمة السر</label>
                                 <input id="closure-delete-password" type="password" name="password" class="form-control mb-2" required autocomplete="current-password">
                             @endif
+                            @if ($balanceWarning = $closure->balanceWarning($user))
+                                <div class="alert alert-warning py-2 small mb-2" role="alert">{{ $balanceWarning }}</div>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="forfeit_balance" value="1" id="closure-forfeit" required>
+                                    <label class="form-check-label small" for="closure-forfeit">{{ __('أتنازل عن رصيدي وأريد حذف الحساب') }}</label>
+                                </div>
+                            @endif
                             <label for="closure-confirm" class="form-label small">{!! __('اكتب كلمة :word للتأكيد', ['word' => '<strong>'.e(__('حذف')).'</strong>']) !!}</label>
                             <input id="closure-confirm" type="text" name="confirm" class="form-control mb-2" required autocomplete="off">
                             <button type="submit" class="btn btn-danger btn-sm">حذف حسابي</button>

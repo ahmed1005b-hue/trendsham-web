@@ -72,6 +72,15 @@
                         <label class="form-check-label" for="is_default">اجعلها الطريقة الافتراضية للسحب</label>
                     </div>
 
+                    @if (auth()->user()->password !== null)
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold" for="pm-password">{{ __('كلمة السر الحالية') }}</label>
+                            <input type="password" name="current_password" id="pm-password" class="form-control @error('current_password') is-invalid @enderror" required autocomplete="current-password">
+                            @error('current_password') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <div class="form-text">{{ __('لحماية أرباحك: لا يُضاف حساب استلام دون كلمة السر.') }}</div>
+                        </div>
+                    @endif
+
                     <button class="btn btn-success w-100">حفظ طريقة الاستلام</button>
                     <p class="ts-secure-note mt-3 mb-0"><i class="bi bi-shield-lock"></i> رقم الحساب يُحفظ مشفّراً ولا يظهر كاملاً إلا للإدارة عند تنفيذ الحوالة.</p>
                 </form>

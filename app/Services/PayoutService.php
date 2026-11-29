@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Auth\PasswordConfirmation;
 use App\Models\AppNotification;
 use App\Models\OrderItem;
 use App\Models\PaymentMethod;
@@ -59,14 +60,18 @@ class PayoutService
             'account_number' => ['required', 'string', 'max:64'],
             'account_holder_name' => ['required', 'string', 'min:3', 'max:100'],
             'is_default' => ['sometimes', 'boolean'],
+            // تأكيد صاحب الحساب: من يجد الجلسة مفتوحة لا يضيف حسابه ليسحب الأرباح
+            'current_password' => ['nullable', 'string'],
         ];
     }
 
+    /** @throws ValidationException كلمة السر غير صحيحة أو الرقم غير صالح */
     public function addMethod(SellerProfile $vendor, array $data): PaymentMethod
     {
+        PasswordConfirmation::confirm($vendor->user, $data['current_password'] ?? null);
         $number = $this->normalizeAccount($data['type'], $data['account_number']);
 
-        return DB::transaction(function () use ($vendor, $data, $number) {
+        $method = DB::transaction(function () use ($vendor, $data, $number) {
             $makeDefault = ($data['is_default'] ?? false) || ! $vendor->paymentMethods()->exists();
             if ($makeDefault) {
                 $vendor->paymentMethods()->update(['is_default' => false]);
@@ -81,6 +86,21 @@ class PayoutService
                 'is_verified' => false,
             ]);
         });
+
+        $this->notifyMethodChange($vendor, __('أُضيف حساب جديد لاستلام أرباحك'), $method);
+
+        return $method;
+    }
+
+    /** تنبيه البائع بكل تغيير على حساب استلام أرباحه: إن لم يكن هو، يعرف فوراً ويتواصل مع الدعم. */
+    private function notifyMethodChange(SellerProfile $vendor, string $title, PaymentMethod $method): void
+    {
+        AppNotification::send($vendor->user_id, 'payout_method_changed', $title,
+            __(':provider — :account. إن لم تكن أنت، غيّر كلمة السر وتواصل مع الدعم فوراً.', [
+                'provider' => $method->provider,
+                'account' => '•••• '.substr((string) $method->account_number, -4),
+            ]),
+            route('seller.wallet.payment-methods'));
     }
 
     public function removeMethod(PaymentMethod $method): void
@@ -100,7 +120,11 @@ class PayoutService
             PaymentMethod::where('vendor_id', $method->vendor_id)->update(['is_default' => false]);
             $method->update(['is_default' => true]);
         });
+        $this->notifyMethodChange($method->vendor, __('تغيّر الحساب الافتراضي لاستلام أرباحك'), $method);
     }
+
+    /** حساب استلام أُضيف قبل أقل من هذه المدة يظهر للمدير «أُضيف حديثاً» عند الموافقة على السحب. */
+    public const RECENT_METHOD_DAYS = 7;
 
     public function verifyMethod(PaymentMethod $method, User $admin, bool $verified = true): void
     {
@@ -283,6 +307,9 @@ class PayoutService
 
             $wallet = Wallet::whereKey($w->vendor->walletOrCreate()->id)->lockForUpdate()->first();
             abort_if($wallet->balance < $w->amount, 422, 'رصيد البائع لم يعد كافياً لهذا الطلب.');
+            // المتاح يُفحص من جديد: بعد الطلب قد يصير جزء من الرصيد أرباحاً في مدة الإرجاع (هذا الطلب نفسه محسوب في المعلّقة)
+            abort_if($w->amount > $this->available($w->vendor) + (int) $w->amount, 422,
+                __('صار جزء من رصيد البائع أرباحاً ما زالت في مدة الإرجاع، فلا يكفي المتاح لهذا الطلب الآن. ارفضه أو انتظر انتهاء المدة.'));
 
             $wallet->applyTransaction('debit', $w->amount, 'withdrawal', [
                 'withdrawal_request_id' => $w->id,

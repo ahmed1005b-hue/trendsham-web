@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PayoutService;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -129,6 +130,13 @@ class WithdrawalRequest extends Model
             'payout_account_holder_name' => $this->payout_account_holder_name,
             'payout_gateway' => $this->payout_gateway,
             'processed_at' => $this->processed_at?->toISOString(),
+            // حساب استلام أُضيف حديثاً: يتأكد المدير قبل التحويل (قد يكون الحساب سُرق)
+            'method_recently_added' => $this->methodRecentlyAdded(),
         ];
+    }
+
+    public function methodRecentlyAdded(): bool
+    {
+        return (bool) $this->paymentMethod?->created_at?->gt(now()->subDays(PayoutService::RECENT_METHOD_DAYS));
     }
 }

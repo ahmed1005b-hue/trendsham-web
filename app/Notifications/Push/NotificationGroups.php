@@ -15,7 +15,7 @@ final class NotificationGroups
     public const OFFERS = 'offers';
 
     /** تُرسل دائماً مهما كانت الإعدادات (أمان ومال). */
-    public const CRITICAL = ['store_suspended', 'store_unsuspended', 'withdrawal_failed', 'payment_duplicate', 'order_refused'];
+    public const CRITICAL = ['store_suspended', 'store_unsuspended', 'withdrawal_failed', 'payment_duplicate', 'order_refused', 'payout_method_changed'];
 
     /** دور ← مجموعة ← أنواع. نوع ينتهي بـ * = بادئة. */
     public const MAP = [
@@ -30,7 +30,7 @@ final class NotificationGroups
             'seller_orders' => ['seller_new_order', 'seller_order_updated', 'seller_late_parcels'],
             'seller_messages' => ['new_message', 'product_question', 'staff_message'],
             'seller_store' => ['product_approved', 'product_rejected', 'seller_approved', 'seller_rejected', 'showcase_*'],
-            'seller_payouts' => ['withdrawal_approved', 'withdrawal_paid', 'withdrawal_rejected'],
+            'seller_payouts' => ['withdrawal_approved', 'withdrawal_paid', 'withdrawal_rejected', 'payout_method_changed'],
             'seller_coupons' => ['seller_coupon_review'],
         ],
     ];

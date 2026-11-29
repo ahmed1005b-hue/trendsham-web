@@ -19,6 +19,8 @@ class AccountClosureController extends Controller
             'role' => $user->role,
             'can_self_delete' => $this->closure->canSelfDelete($user),
             'blockers' => $this->closure->canSelfDelete($user) ? $this->closure->deletionBlockers($user) : [],
+            // رصيد هدايا يضيع بالحذف: يظهر للزبون ويؤكد التنازل عنه (forfeit_balance)
+            'balance_warning' => $this->closure->canSelfDelete($user) ? $this->closure->balanceWarning($user) : null,
             'has_password' => $user->password !== null,
             'grace_days' => AccountClosureService::GRACE_DAYS,
             'deletion_requested_at' => $user->deletion_requested_at?->toIso8601String(),
@@ -39,13 +41,14 @@ class AccountClosureController extends Controller
         $data = $request->validate([
             'password' => ['nullable', 'string'],
             'confirm' => AccountClosureService::confirmRule(),
+            'forfeit_balance' => ['nullable', 'boolean'],
         ], ['confirm.required' => 'اكتب كلمة «حذف» للتأكيد.']);
 
         $user = $request->user();
         $this->closure->confirmIdentity($user, $data['password'] ?? null);
 
         try {
-            $result = $this->closure->requestDeletion($user);
+            $result = $this->closure->requestDeletion($user, (bool) ($data['forfeit_balance'] ?? false));
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

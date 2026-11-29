@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\GiftCards\GiftCardService;
+use App\Models\Payment;
 use App\Models\User;
+use App\Returns\Models\ReturnRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -54,14 +57,41 @@ class AccountClosureService
         return str_starts_with((string) $user->phone, self::PURGED_PHONE_PREFIX);
     }
 
-    /** أسباب تمنع حذف حساب العميل الآن (فارغة = مسموح). */
+    /** أسباب تمنع حذف حساب العميل الآن (فارغة = مسموح): طلبات قيد التنفيذ، أو مال له ينتظر الإرجاع. */
     public function deletionBlockers(User $user): array
     {
+        $blockers = [];
         $open = $user->orders()->whereIn('status', self::OPEN_ORDER_STATUSES)->count();
+        if ($open > 0) {
+            $blockers[] = __($open === 1 ? 'لديك :n طلب قيد التنفيذ. انتظر تسليمها أو ألغِها أولاً.' : 'لديك :n طلبات قيد التنفيذ. انتظر تسليمها أو ألغِها أولاً.', ['n' => $open]);
+        }
+        // مرتجع لم يُحسم أو لم يُسترد ثمنه، أو دفعة يجب ردّها: حذف الحساب يُضيع ماله
+        $returns = ReturnRequest::where('user_id', $user->id)->whereIn('status', [...ReturnRequest::OPEN, 'received'])->count();
+        if ($returns > 0) {
+            $blockers[] = __('لديك طلب إرجاع لم يكتمل بعد. انتظر حتى يُسترد مالك ثم احذف حسابك.');
+        }
+        $refunds = Payment::where('status', 'duplicate')->whereHas('order', fn ($order) => $order->where('user_id', $user->id))->exists();
+        if ($refunds) {
+            $blockers[] = __('لك مبلغ دفعته ونعمل على إرجاعه لك. انتظر حتى يصلك ثم احذف حسابك.');
+        }
 
-        return $open > 0
-            ? [__($open === 1 ? 'لديك :n طلب قيد التنفيذ. انتظر تسليمها أو ألغِها أولاً.' : 'لديك :n طلبات قيد التنفيذ. انتظر تسليمها أو ألغِها أولاً.', ['n' => $open])]
-            : [];
+        return $blockers;
+    }
+
+    /** رصيد الهدايا الذي يضيع بحذف الحساب (بالوحدة الصغرى). */
+    public function forfeitedBalance(User $user): int
+    {
+        return app(GiftCardService::class)->balance($user->id);
+    }
+
+    /** تحذير الرصيد الذي يضيع، أو null. */
+    public function balanceWarning(User $user): ?string
+    {
+        $balance = $this->forfeitedBalance($user);
+
+        return $balance > 0
+            ? __('في رصيدك :amount ل.س. حذف الحساب يُضيع هذا المبلغ نهائياً. استخدمه في طلب قبل الحذف، أو أكّد أنك تتنازل عنه.', ['amount' => number_format($balance / 100)])
+            : null;
     }
 
     /** التحقق من هوية صاحب الحساب قبل الإيقاف أو الحذف. */
@@ -85,7 +115,7 @@ class AccountClosureService
     /**
      * @return string 'scheduled' للعميل (يُحذف بعد المهلة) أو 'requested' للبائع/الموظف (تراجعه الإدارة)
      */
-    public function requestDeletion(User $user): string
+    public function requestDeletion(User $user, bool $forfeitBalance = false): string
     {
         if (! $this->canSelfDelete($user)) {
             if ($user->role === 'admin') {
@@ -98,6 +128,9 @@ class AccountClosureService
 
         if ($blockers = $this->deletionBlockers($user)) {
             throw new \DomainException($blockers[0]);
+        }
+        if (! $forfeitBalance && $this->forfeitedBalance($user) > 0) {
+            throw new \DomainException($this->balanceWarning($user));
         }
 
         $user->forceFill(['deletion_requested_at' => now(), 'deactivated_at' => now()])->save();

@@ -95,6 +95,9 @@
                                     </form>
                                 @endif
                             </div>
+                            @if (in_array($req->status, ['pending', 'approved', 'processing'], true) && $req->methodRecentlyAdded())
+                                <div class="badge bg-danger my-1"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ __('حساب أُضيف حديثاً: تأكد من البائع قبل التحويل') }}</div>
+                            @endif
                             <div class="fw-bold">{{ $req->payout_provider }}</div>
                             <div class="d-flex align-items-center gap-1">
                                 <code dir="ltr">{{ $req->payout_account_number }}</code>

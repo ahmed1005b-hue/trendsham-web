@@ -77,6 +77,12 @@
                     <input id="f-email" type="email" name="email" class="form-control @error('email') is-invalid @enderror"
                            value="{{ old('email', $user->email) }}" required>
                     @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    @if ($user->password !== null)
+                        <label for="f-email-password" class="form-label small mt-2">{{ __('كلمة السر الحالية (فقط إذا غيّرت البريد)') }}</label>
+                        <input id="f-email-password" type="password" name="email_password" autocomplete="current-password"
+                               class="form-control @error('email_password') is-invalid @enderror">
+                        @error('email_password') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    @endif
                 </div>
 
                 <div class="mb-3">

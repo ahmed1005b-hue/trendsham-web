@@ -3903,5 +3903,17 @@
     "مرتجع :number ينتظر الاسترداد": ":number numaralı iade, para iadesini bekliyor",
     "استلم البائع المنتج المرتجع. ردّ المبلغ للزبون وسجّله.": "Satıcı iade edilen ürünü teslim aldı. Müşteriye ödemeyi iade edin ve kaydedin.",
     "تذكير: مرتجع :number ينتظر الاسترداد": "Hatırlatma: :number numaralı iade, para iadesini bekliyor",
-    "استُلم المنتج منذ أيام والزبون ما زال ينتظر ماله.": "Ürün günler önce teslim alındı ve müşteri hâlâ parasını bekliyor."
+    "استُلم المنتج منذ أيام والزبون ما زال ينتظر ماله.": "Ürün günler önce teslim alındı ve müşteri hâlâ parasını bekliyor.",
+    "اكتب كلمة السر الحالية لتأكيد هذا التغيير.": "Bu değişikliği onaylamak için mevcut şifrenizi girin.",
+    "أُضيف حساب جديد لاستلام أرباحك": "Kazançlarınızı almak için yeni bir hesap eklendi",
+    "تغيّر الحساب الافتراضي لاستلام أرباحك": "Varsayılan kazanç hesabınız değişti",
+    ":provider — :account. إن لم تكن أنت، غيّر كلمة السر وتواصل مع الدعم فوراً.": ":provider — :account. Bu siz değilseniz şifrenizi değiştirin ve hemen destekle iletişime geçin.",
+    "صار جزء من رصيد البائع أرباحاً ما زالت في مدة الإرجاع، فلا يكفي المتاح لهذا الطلب الآن. ارفضه أو انتظر انتهاء المدة.": "Satıcının bakiyesinin bir kısmı hâlâ iade süresindeki kazançlar, bu yüzden kullanılabilir tutar bu talebi karşılamıyor. Reddedin veya sürenin bitmesini bekleyin.",
+    "حساب أُضيف حديثاً: تأكد من البائع قبل التحويل": "Yeni eklenen hesap: aktarmadan önce satıcıyla doğrulayın",
+    "لحماية أرباحك: لا يُضاف حساب استلام دون كلمة السر.": "Kazançlarınızı korumak için şifre olmadan ödeme hesabı eklenemez.",
+    "كلمة السر الحالية (فقط إذا غيّرت البريد)": "Mevcut şifre (yalnızca e-postanızı değiştirirseniz)",
+    "لديك طلب إرجاع لم يكتمل بعد. انتظر حتى يُسترد مالك ثم احذف حسابك.": "Henüz tamamlanmamış bir iadeniz var. Paranız iade edilene kadar bekleyin, sonra hesabınızı silin.",
+    "لك مبلغ دفعته ونعمل على إرجاعه لك. انتظر حتى يصلك ثم احذف حسابك.": "Ödediğiniz bir tutarı size iade ediyoruz. Size ulaşana kadar bekleyin, sonra hesabınızı silin.",
+    "في رصيدك :amount ل.س. حذف الحساب يُضيع هذا المبلغ نهائياً. استخدمه في طلب قبل الحذف، أو أكّد أنك تتنازل عنه.": "Bakiyenizde :amount SYP var. Hesabı silmek bu tutarı kalıcı olarak kaybettirir. Önce bir siparişte kullanın veya vazgeçtiğinizi onaylayın.",
+    "أتنازل عن رصيدي وأريد حذف الحساب": "Bakiyemden vazgeçiyorum ve hesabı silmek istiyorum"
 }

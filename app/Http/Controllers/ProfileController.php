@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Auth\PasswordConfirmation;
 use App\Services\ImageUploadService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,6 +29,7 @@ class ProfileController extends Controller
             'last_name' => ['required', 'string', 'max:255'],
             'address' => ['nullable', 'string', 'max:500'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email_password' => ['nullable', 'string'],
             'country_code' => ['nullable', 'string', 'max:8'],
             'national_number' => ['nullable', 'string', 'max:32'],
             'birth_date' => ['nullable', 'date', 'before:today'],
@@ -35,6 +37,12 @@ class ProfileController extends Controller
             'gender' => ['nullable', Rule::in(['male', 'female'])],
             'avatar' => ImageUploadService::validationRules(required: false),
         ], ImageUploadService::validationMessages('avatar'));
+
+        // تغيير البريد يفتح استعادة كلمة السر عليه: لا يُغيَّر دون تأكيد صاحب الحساب
+        if (mb_strtolower(trim($validated['email'])) !== mb_strtolower((string) $user->email)) {
+            PasswordConfirmation::confirm($user, $validated['email_password'] ?? null, 'email_password');
+        }
+        unset($validated['email_password']);
 
         $oldAvatar = $user->avatar;
         if ($request->hasFile('avatar')) {

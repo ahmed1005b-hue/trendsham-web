@@ -22,9 +22,11 @@ class PaymentMethodController extends Controller
     }
 
     /** الأنواع والجهات المتاحة لقائمة الاختيار + حدود السحب */
-    public function options()
+    public function options(Request $request)
     {
         return [
+            // حساب له كلمة سر: يكتبها عند إضافة حساب استلام (PasswordConfirmation)
+            'requires_password' => $request->user()->password !== null,
             'types' => collect(PaymentMethod::TYPES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
             'providers' => config('payment.payout.providers'),
             'min_amount' => (int) config('payment.payout.min_amount'),

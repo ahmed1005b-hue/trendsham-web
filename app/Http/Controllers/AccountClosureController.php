@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\AccountClosureService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 /** إيقاف الحساب وحذفه من الموقع + صفحة عامة تشرح طريقة الحذف (مطلوبة لمتجر Google Play). */
 class AccountClosureController extends Controller
@@ -33,13 +34,14 @@ class AccountClosureController extends Controller
         $data = $request->validateWithBag('closure', [
             'password' => ['nullable', 'string'],
             'confirm' => AccountClosureService::confirmRule(),
+            'forfeit_balance' => ['nullable', 'boolean'],
         ], ['confirm.required' => 'اكتب كلمة «حذف» للتأكيد.']);
 
         $user = $request->user();
         $this->confirm($user, $data['password'] ?? null);
 
         try {
-            $result = $this->closure->requestDeletion($user);
+            $result = $this->closure->requestDeletion($user, (bool) ($data['forfeit_balance'] ?? false));
         } catch (\DomainException $e) {
             return redirect()->to(route('profile.edit').'#account-closure')
                 ->withErrors(['account' => $e->getMessage()], 'closure');
@@ -60,7 +62,7 @@ class AccountClosureController extends Controller
     {
         try {
             $this->closure->confirmIdentity($user, $password);
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $e->errorBag = 'closure';
             $e->redirectTo(route('profile.edit').'#account-closure');
             throw $e;

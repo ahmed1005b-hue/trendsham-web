@@ -3902,5 +3902,17 @@
     "مرتجع :number ينتظر الاسترداد": "Return :number is waiting for a refund",
     "استلم البائع المنتج المرتجع. ردّ المبلغ للزبون وسجّله.": "The seller received the returned product. Refund the customer and record it.",
     "تذكير: مرتجع :number ينتظر الاسترداد": "Reminder: return :number is waiting for a refund",
-    "استُلم المنتج منذ أيام والزبون ما زال ينتظر ماله.": "The product was received days ago and the customer is still waiting for their money."
+    "استُلم المنتج منذ أيام والزبون ما زال ينتظر ماله.": "The product was received days ago and the customer is still waiting for their money.",
+    "اكتب كلمة السر الحالية لتأكيد هذا التغيير.": "Enter your current password to confirm this change.",
+    "أُضيف حساب جديد لاستلام أرباحك": "A new account was added to receive your earnings",
+    "تغيّر الحساب الافتراضي لاستلام أرباحك": "Your default earnings account changed",
+    ":provider — :account. إن لم تكن أنت، غيّر كلمة السر وتواصل مع الدعم فوراً.": ":provider — :account. If this was not you, change your password and contact support right away.",
+    "صار جزء من رصيد البائع أرباحاً ما زالت في مدة الإرجاع، فلا يكفي المتاح لهذا الطلب الآن. ارفضه أو انتظر انتهاء المدة.": "Part of the seller's balance is now earnings still in the return period, so the available amount no longer covers this request. Reject it or wait for the period to end.",
+    "حساب أُضيف حديثاً: تأكد من البائع قبل التحويل": "Recently added account: check with the seller before transferring",
+    "لحماية أرباحك: لا يُضاف حساب استلام دون كلمة السر.": "To protect your earnings, a payout account cannot be added without your password.",
+    "كلمة السر الحالية (فقط إذا غيّرت البريد)": "Current password (only if you change your email)",
+    "لديك طلب إرجاع لم يكتمل بعد. انتظر حتى يُسترد مالك ثم احذف حسابك.": "You have a return that is not finished yet. Wait until your money is refunded, then delete your account.",
+    "لك مبلغ دفعته ونعمل على إرجاعه لك. انتظر حتى يصلك ثم احذف حسابك.": "We are returning an amount you paid. Wait until you receive it, then delete your account.",
+    "في رصيدك :amount ل.س. حذف الحساب يُضيع هذا المبلغ نهائياً. استخدمه في طلب قبل الحذف، أو أكّد أنك تتنازل عنه.": "You have :amount SYP in your balance. Deleting the account loses it for good. Use it in an order first, or confirm you give it up.",
+    "أتنازل عن رصيدي وأريد حذف الحساب": "I give up my balance and want to delete the account"
 }
