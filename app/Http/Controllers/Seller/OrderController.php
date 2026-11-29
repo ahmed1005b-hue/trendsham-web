@@ -4,47 +4,35 @@ namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Services\Pdf\PdfService;
 use App\Services\SellerOrderService;
+use App\Services\SellerParcelSearch;
 use App\Shipping\ParcelLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 class OrderController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, SellerParcelSearch $search)
     {
         $vendor = $request->user()->sellerProfile;
+        $filters = $request->only(['q', 'view']);
+        $view = $search->view($filters['view'] ?? null);
 
-        // طلب البطاقة يظهر للبائع بعد تأكيد الدفع فقط
-        $orderItems = OrderItem::releasedToSellers()->with('order.user')
-            ->where('vendor_id', $vendor->id)
-            ->latest()
-            ->paginate(20);
+        // صف لكل طرد للمتجر بحالة طرده هو؛ طلب البطاقة يظهر بعد تأكيد الدفع فقط
+        $parcels = $search->query($vendor, $filters)
+            ->with(['order:id,order_number,created_at,shipping_name', 'order.items' => fn ($items) => $items->where('vendor_id', $vendor->id)])
+            ->paginate(20)
+            ->withQueryString();
 
-        // إحصائيات سريعة
-        $stats = [
-            'total' => OrderItem::releasedToSellers()->where('vendor_id', $vendor->id)->count(),
-            'pending' => OrderItem::releasedToSellers()->where('vendor_id', $vendor->id)
-                ->whereHas('order', function ($q) {
-                    $q->where('status', 'pending');
-                })->count(),
-            'processing' => OrderItem::releasedToSellers()->where('vendor_id', $vendor->id)
-                ->whereHas('order', function ($q) {
-                    $q->where('status', 'processing');
-                })->count(),
-            'shipped' => OrderItem::releasedToSellers()->where('vendor_id', $vendor->id)
-                ->whereHas('order', function ($q) {
-                    $q->where('status', 'shipped');
-                })->count(),
-            'delivered' => OrderItem::releasedToSellers()->where('vendor_id', $vendor->id)
-                ->whereHas('order', function ($q) {
-                    $q->where('status', 'delivered');
-                })->count(),
-        ];
-
-        return view('seller.orders.index', compact('orderItems', 'stats', 'vendor'));
+        return view('seller.orders.index', [
+            'parcels' => $parcels,
+            'counts' => $search->counts($vendor),
+            'views' => SellerParcelSearch::VIEWS,
+            'view' => $view,
+            'search' => is_string($filters['q'] ?? null) ? $filters['q'] : '',
+            'vendor' => $vendor,
+        ]);
     }
 
     public function show(Request $request, Order $order)
@@ -55,11 +43,13 @@ class OrderController extends Controller
 
         $order->load('items.product.primaryImage', 'user');
         $service = app(SellerOrderService::class);
+        $parcel = $service->parcelFor($vendor, $order);
 
         return view('seller.orders.show', [
             'order' => $order,
             'vendor' => $vendor,
-            'parcel' => $service->parcelFor($vendor, $order),
+            'parcel' => $parcel,
+            'parcelTotals' => $service->parcelTotals($order, $parcel),
             'nextStatuses' => $service->nextStatuses($order, $vendor),
             'isShared' => ! $order->isSingleVendor(),
         ]);
@@ -84,10 +74,11 @@ class OrderController extends Controller
         $validated = $request->validate([
             'status' => ['required', 'string'],
             'tracking_number' => ['nullable', 'string', 'max:255'],
+            'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         try {
-            app(SellerOrderService::class)->updateStatus($request->user()->sellerProfile, $order, $validated['status'], $validated['tracking_number'] ?? null);
+            app(SellerOrderService::class)->updateStatus($request->user()->sellerProfile, $order, $validated['status'], $validated['tracking_number'] ?? null, $validated['reason'] ?? null);
         } catch (\DomainException $e) {
             return back()->with('error', $e->getMessage());
         }

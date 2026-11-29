@@ -9,6 +9,7 @@ use App\Models\PlatformSetting;
 use App\Models\Shipment;
 use App\Models\User;
 use App\Services\SellerOrderService;
+use App\Shipping\ParcelService;
 use App\Shipping\ShippingDebt;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsTenants;
@@ -53,9 +54,15 @@ class StoreParcelsTest extends TestCase
         return $order->shipments()->where('seller_profile_id', $tenant['store']->id)->firstOrFail();
     }
 
+    /** البائع يجهّز ويشحن ويلغي طرده؛ تسليم طرد شركة الشحن يسجّله فريق المنصة. */
     private function move(array $tenant, Order $order, string $to): void
     {
-        app(SellerOrderService::class)->updateStatus($tenant['store'], $order, $to);
+        if ($to === 'delivered') {
+            app(ParcelService::class)->change($this->parcel($order, $tenant), 'delivered');
+
+            return;
+        }
+        app(SellerOrderService::class)->updateStatus($tenant['store'], $order, $to, null, $to === 'cancelled' ? 'نفدت الكمية' : null);
     }
 
     public function test_checkout_creates_one_parcel_per_store_with_its_fee(): void

@@ -3856,5 +3856,17 @@
     "ألغى طرد «:store» في الطلب :order — السبب: :reason": ":order siparişinde \":store\" paketini iptal etti — neden: :reason",
     "و:n غيرها": "ve :n tane daha",
     "طرود متأخرة: :n لم تُشحن بعد": "Geciken paketler: :n tanesi henüz gönderilmedi",
-    "مضى أكثر من :days أيام على هذه الطلبات ولم تُشحن: :orders. جهّزها واشحنها، أو ألغِ ما لا تستطيع تجهيزه حتى يعرف الزبون.": "Bu siparişlerin üzerinden :days günden fazla geçti ve henüz gönderilmedi: :orders. Hazırlayıp gönderin ya da hazırlayamadıklarınızı iptal edin ki müşteri bilgilensin."
+    "مضى أكثر من :days أيام على هذه الطلبات ولم تُشحن: :orders. جهّزها واشحنها، أو ألغِ ما لا تستطيع تجهيزه حتى يعرف الزبون.": "Bu siparişlerin üzerinden :days günden fazla geçti ve henüz gönderilmedi: :orders. Hazırlayıp gönderin ya da hazırlayamadıklarınızı iptal edin ki müşteri bilgilensin.",
+    "مشحونة": "Gönderilen",
+    "الزبون": "Müşteri",
+    "قيمة طردك": "Paketinizin tutarı",
+    "رقم الطلب، اسم الزبون أو هاتفه": "Sipariş numarası, müşteri adı veya telefonu",
+    "بحث في الطلبات": "Siparişlerde ara",
+    "أجرة شحن طردك:": "Paketinizin kargo ücreti:",
+    "الخصم:": "İndirim:",
+    "متأخر": "Gecikmiş",
+    "لا توجد طلبات تطابق البحث": "Aramanızla eşleşen sipariş yok",
+    "سبب الإلغاء (يصل للزبون)": "İptal nedeni (müşteriye iletilir)",
+    "اكتب سبب الإلغاء حتى يعرفه الزبون.": "Müşterinin bilmesi için iptal nedenini yazın.",
+    "طرد شركة الشحن يسجّل تسليمه فريق المنصة بعد تأكيد المندوب.": "Kargo firması paketinin teslimini, kurye onayladıktan sonra platform ekibi kaydeder."
 }

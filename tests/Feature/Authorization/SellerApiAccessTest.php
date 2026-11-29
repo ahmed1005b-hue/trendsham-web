@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\SellerProfile;
 use App\Models\Showcase;
+use App\Shipping\ParcelService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Concerns\BuildsTenants;
@@ -213,13 +214,15 @@ class SellerApiAccessTest extends TestCase
             'commission_amount' => 4321, 'vendor_earning' => 73379,
         ]);
 
+        app(ParcelService::class)->ensureFor($order); // طرد لكل متجر كما في الدفع
+
         $response = $this->getJson('/api/v1/seller/orders')->assertOk();
-        $names = collect($response->json('data'))->pluck('product_name');
+        $names = collect($response->json('data'))->flatMap(fn ($row) => collect($row['items'])->pluck('product_name'));
         $this->assertTrue($names->contains('AAA-OWN-ITEM'), 'own item missing');
         $this->assertFalse($names->contains('BBB-OTHER-STORE-ITEM'));
 
         $raw = $response->getContent();
-        foreach (['BBB-OTHER-STORE-ITEM', '777', '4321', '73379', 'commission_amount', 'vendor_earning'] as $needle) {
+        foreach (['BBB-OTHER-STORE-ITEM', '777', '4321', '73379', '888', 'commission_amount', 'vendor_earning'] as $needle) {
             $this->assertStringNotContainsString($needle, $raw, "response leaks $needle");
         }
 
@@ -229,6 +232,8 @@ class SellerApiAccessTest extends TestCase
         $this->assertSame('processing', $order->shipments()->where('seller_profile_id', $b['store']->id)->value('status'));
         $this->assertStringNotContainsString('BBB-OTHER-STORE-ITEM', $r->getContent());
         $this->assertStringNotContainsString('73379', $r->getContent());
+        $this->assertStringNotContainsString('888', $r->getContent(), 'البائع لا يرى إجمالي الطلب كله');
+        $this->assertSame(111, $r->json('data.total'));
     }
 
     public function test_positive_controls_owner_can_use_own_resources(): void

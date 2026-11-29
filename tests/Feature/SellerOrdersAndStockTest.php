@@ -11,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\SellerProfile;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
+use App\Shipping\ParcelService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -60,6 +61,7 @@ class SellerOrdersAndStockTest extends TestCase
                 'product_name' => 'p', 'unit_price' => 10000, 'quantity' => $qty, 'subtotal' => 10000 * $qty,
             ]);
         }
+        app(ParcelService::class)->ensureFor($order); // طرد لكل متجر كما في الدفع
 
         return $order;
     }
@@ -95,6 +97,7 @@ class SellerOrdersAndStockTest extends TestCase
     {
         [$user, $vendor] = $this->seller();
         $order = $this->order(User::factory()->create(), [[$this->product($vendor), 1, null]], 'shipped');
+        $order->shipments()->update(['delivery_mode' => 'self']); // المتجر يوصل طرده بنفسه
 
         $this->actingAs($user)->post(route('seller.orders.updateStatus', $order), ['status' => 'delivered']);
 
@@ -123,12 +126,13 @@ class SellerOrdersAndStockTest extends TestCase
 
         $rows = collect($this->actingAs($user, 'sanctum')->getJson('/api/v1/seller/orders')->assertOk()->json('data'));
 
-        // التطبيق يعرض صفاً لكل منتج من منتجات البائع، ويحدّث الحالة بـ order_id
+        // التطبيق يعرض صفاً لكل طرد للبائع، ويحدّث الحالة بـ order_id
         $this->assertTrue($rows->pluck('order_id')->contains($sale->id));
         $this->assertFalse($rows->pluck('order_id')->contains($purchase->id));
         $this->assertSame($sale->order_number, $rows->first()['order_number']);
         $this->assertSame('pending', $rows->first()['order_status']);
-        $this->assertSame(['processing', 'shipped', 'delivered', 'cancelled'], $rows->first()['next_statuses']);
+        // طرد شركة الشحن: تسليمه يسجّله فريق المنصة
+        $this->assertSame(['processing', 'shipped', 'cancelled'], $rows->first()['next_statuses']);
     }
 
     public function test_api_seller_orders_hide_other_sellers_items_in_shared_order(): void
@@ -140,8 +144,8 @@ class SellerOrdersAndStockTest extends TestCase
 
         $rows = collect($this->actingAs($user, 'sanctum')->getJson('/api/v1/seller/orders')->assertOk()->json('data'));
 
-        $this->assertSame([$mine->id], $rows->pluck('product_id')->all());
-        $this->assertSame(['processing', 'shipped', 'delivered', 'cancelled'], $rows->first()['next_statuses'], 'البائع يدير طرده في الطلب المشترك');
+        $this->assertSame([$mine->id], collect($rows->first()['items'])->pluck('product_id')->all());
+        $this->assertSame(['processing', 'shipped', 'cancelled'], $rows->first()['next_statuses'], 'البائع يدير طرده في الطلب المشترك');
         $this->assertSame('pending', $rows->first()['parcel_status']);
     }
 
@@ -289,7 +293,7 @@ class SellerOrdersAndStockTest extends TestCase
         $variant = ProductVariant::create(['product_id' => $product->id, 'color' => 'أحمر', 'size' => 'M', 'stock_quantity' => 1, 'is_active' => true]);
         $order = $this->order(User::factory()->create(), [[$product, 2, $variant]], 'processing');
 
-        $this->actingAs($user)->post(route('seller.orders.updateStatus', $order), ['status' => 'cancelled']);
+        $this->actingAs($user)->post(route('seller.orders.updateStatus', $order), ['status' => 'cancelled', 'reason' => 'نفدت الكمية']);
 
         $this->assertSame('cancelled', $order->fresh()->status);
         $this->assertSame(10, $product->fresh()->stock_quantity);

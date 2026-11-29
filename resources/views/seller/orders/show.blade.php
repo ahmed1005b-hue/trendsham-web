@@ -111,10 +111,14 @@
         </div>
         <div class="col-lg-4">
             <div class="ts-order-header-card">
-                <h6 class="text-muted small mb-2">المبلغ الإجمالي</h6>
-                <h3 class="mb-0 fw-bold">{{ number_format($order->total / 100) }} ل.س</h3>
-                @if ($order->shipping_fee > 0)
-                    <p class="mb-0 small text-muted">رسوم الشحن: {{ number_format($order->shipping_fee / 100) }} ل.س</p>
+                {{-- مبلغ طرد هذا المتجر وحده: لا يرى البائع مبالغ المتاجر الأخرى في الطلب --}}
+                <h6 class="text-muted small mb-2">{{ __('قيمة طردك') }}</h6>
+                <h3 class="mb-0 fw-bold">{{ number_format($parcelTotals['total'] / 100) }} ل.س</h3>
+                @if ($parcelTotals['discount'] > 0)
+                    <p class="mb-0 small text-muted">{{ __('الخصم:') }} {{ number_format($parcelTotals['discount'] / 100) }} ل.س</p>
+                @endif
+                @if ($parcelTotals['shipping_fee'] > 0)
+                    <p class="mb-0 small text-muted">{{ __('أجرة شحن طردك:') }} {{ number_format($parcelTotals['shipping_fee'] / 100) }} ل.س</p>
                 @endif
             </div>
         </div>
@@ -135,9 +139,31 @@
                         </div>
                         <input type="text" name="tracking_number" class="form-control form-control-sm" maxlength="255" dir="ltr"
                                value="{{ old('tracking_number', $parcel->tracking_number) }}" placeholder="{{ __('رقم التتبع من شركة الشحن (عند الشحن)') }}">
+                        @if (in_array('cancelled', $nextStatuses, true))
+                            <textarea name="reason" class="form-control form-control-sm mt-2 d-none" rows="2" maxlength="500" data-cancel-reason
+                                      placeholder="{{ __('سبب الإلغاء (يصل للزبون)') }}">{{ old('reason') }}</textarea>
+                        @endif
                     </form>
+                    @if (in_array('cancelled', $nextStatuses, true))
+                        <script>
+                            (() => {
+                                const reason = document.querySelector('[data-cancel-reason]');
+                                const select = reason.form.querySelector('select[name=status]');
+                                const sync = () => {
+                                    const cancelling = select.value === 'cancelled';
+                                    reason.classList.toggle('d-none', ! cancelling);
+                                    reason.required = cancelling;
+                                };
+                                select.addEventListener('change', sync);
+                                sync();
+                            })();
+                        </script>
+                    @endif
                 @else
                     <p class="small text-muted mb-0">{{ __('لا توجد خطوة تالية لطردك.') }}</p>
+                @endif
+                @if (! $parcel->isSellerDelivered() && in_array($parcel->status, ['shipped', 'in_transit'], true))
+                    <p class="small text-muted mt-2 mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ __(App\Services\SellerOrderService::PLATFORM_DELIVERS) }}</p>
                 @endif
                 @if ($parcel->tracking_number)
                     <p class="small mt-2 mb-0">{{ __('رقم التتبع:') }} <span dir="ltr">{{ $parcel->tracking_number }}</span></p>

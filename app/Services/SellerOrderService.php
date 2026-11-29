@@ -7,17 +7,24 @@ use App\Models\SellerProfile;
 use App\Models\Shipment;
 use App\Shipping\ParcelService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * ما يستطيع البائع فعله بطلبات منتجاته (الموقع والتطبيق — نفس القواعد).
  *  - يرى فقط الطلبات التي فيها منتجاته، وطلب البطاقة بعد تأكيد دفعه فقط.
  *  - يغيّر الحالة للأمام فقط: قيد التجهيز ← تم الشحن ← تم التسليم.
- *  - يلغي فقط قبل الشحن. لا يضع "مدفوع" (يحدده الدفع/الإدارة).
+ *  - يلغي فقط قبل الشحن، ويكتب السبب ليصل للزبون. لا يضع "مدفوع" (يحدده الدفع/الإدارة).
+ *  - «تم التسليم» فقط لطرد يسلّمه بنفسه؛ طرد شركة الشحن يسجّل تسليمه فريق المنصة
+ *    (تسليمه يجعل طلب الدفع عند الاستلام مدفوعاً، أي أن المندوب قبض المال).
  *  - كل بائع يدير طرده فقط داخل الطلب المشترك مع متاجر أخرى.
  */
 class SellerOrderService
 {
     public const ALLOWED = ['processing', 'shipped', 'delivered', 'cancelled'];
+
+    public const PLATFORM_DELIVERS = 'طرد شركة الشحن يسجّل تسليمه فريق المنصة بعد تأكيد المندوب.';
+
+    public const REASON_REQUIRED = 'اكتب سبب الإلغاء حتى يعرفه الزبون.';
 
     private const RANK = ParcelService::RANK;
 
@@ -46,13 +53,16 @@ class SellerOrderService
             return [];
         }
 
-        return array_values(array_filter(self::ALLOWED, fn ($to) => $this->transitionAllowed($parcel->status, $to)));
+        return array_values(array_filter(self::ALLOWED, fn ($to) => $this->transitionAllowed($parcel, $to)));
     }
 
-    private function transitionAllowed(string $from, string $to): bool
+    private function transitionAllowed(Shipment $parcel, string $to): bool
     {
+        $from = $parcel->status;
+
         return match (true) {
             ! isset(self::RANK[$from]) => false,                                   // ملغى أو غير معروف
+            $to === 'delivered' && ! $parcel->isSellerDelivered() => false,        // تسليم شركة الشحن للمنصة
             $to === 'cancelled' => self::RANK[$from] <= self::RANK['processing'],  // قبل الشحن فقط
             default => self::RANK[$to] > self::RANK[$from],                        // للأمام فقط
         };
@@ -63,12 +73,16 @@ class SellerOrderService
      *
      * @throws \DomainException برسالة عربية تُعرض للبائع
      */
-    public function updateStatus(SellerProfile $vendor, Order $order, string $to, ?string $trackingNumber = null): Order
+    public function updateStatus(SellerProfile $vendor, Order $order, string $to, ?string $trackingNumber = null, ?string $reason = null): Order
     {
         abort_unless($this->owns($vendor, $order), 403);
 
         if (! in_array($to, self::ALLOWED, true)) {
             throw new \DomainException('لا يمكن للبائع وضع هذه الحالة.');
+        }
+        $reason = trim((string) $reason);
+        if ($to === 'cancelled' && $reason === '') {
+            throw new \DomainException(__(self::REASON_REQUIRED));
         }
 
         $parcel = $this->parcelFor($vendor, $order);
@@ -79,7 +93,10 @@ class SellerOrderService
         // الانتقال يُفحص على الحالة المقفولة: إن غيّرتها الإدارة لحظتها (مثلاً شحنت الطرد) يُرفض إلغاء البائع
         app(ParcelService::class)->change($parcel, $to, function (Shipment $locked, Order $lockedOrder) use ($to) {
             $from = $locked->status;
-            if (! $this->transitionAllowed($from, $to)) {
+            if ($to === 'delivered' && ! $locked->isSellerDelivered() && isset(self::RANK[$from])) {
+                throw new \DomainException(__(self::PLATFORM_DELIVERS));
+            }
+            if (! $this->transitionAllowed($locked, $to)) {
                 throw new \DomainException(__('لا يمكن نقل الطلب من ":from" إلى ":to".', ['from' => __(Shipment::STATUS_LABELS[$from] ?? $from), 'to' => __(Shipment::STATUS_LABELS[$to] ?? $to)]));
             }
             // آخر طرد في طلب مدفوع: إلغاؤه يلغي الطلب كله، والمال يرده المدير
@@ -87,8 +104,24 @@ class SellerOrderService
                 && $lockedOrder->shipments()->open()->whereKeyNot($locked->id)->doesntExist()) {
                 throw new \DomainException(__('هذا الطلب مدفوع، فإلغاؤه كاملاً يكون عن طريق فريق الدعم حتى يُرد المبلغ للزبون. تواصل مع الدعم.'));
             }
-        });
+        }, $to === 'cancelled' ? __('السبب: :reason', ['reason' => $reason]) : null);
 
         return $order->refresh();
+    }
+
+    /**
+     * مبالغ طرد البائع وحده، لا الطلب كله (لا يرى البائع مبالغ المتاجر الأخرى).
+     * $vendorItems: بنود متجره محمّلة مسبقاً (للقوائم، بلا استعلام لكل صف).
+     *
+     * @return array{subtotal: int, discount: int, shipping_fee: int, total: int}
+     */
+    public function parcelTotals(Order $order, Shipment $parcel, ?Collection $vendorItems = null): array
+    {
+        $items = $vendorItems ?? $order->items()->where('vendor_id', $parcel->seller_profile_id)->get(['subtotal', 'discount_amount']);
+        $subtotal = (int) $items->sum('subtotal');
+        $discount = (int) $items->sum('discount_amount');
+        $shipping = (int) $parcel->shipping_fee;
+
+        return ['subtotal' => $subtotal, 'discount' => $discount, 'shipping_fee' => $shipping, 'total' => $subtotal - $discount + $shipping];
     }
 }

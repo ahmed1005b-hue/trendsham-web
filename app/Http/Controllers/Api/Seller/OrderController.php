@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Api\Seller;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\OrderItemResource;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Shipment;
+use App\Services\EmployeeWorkload;
 use App\Services\Pdf\PdfService;
 use App\Services\SellerOrderService;
+use App\Services\SellerParcelSearch;
 use App\Shipping\ParcelLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -23,39 +24,58 @@ class OrderController extends Controller
     public function __construct(private readonly SellerOrderService $orders) {}
 
     /**
-     * صف لكل منتج من منتجات البائع في طلباته (شكل OrderItemResource الذي يعرضه التطبيق)
-     * + order_id للتحديث + next_statuses للحالات المسموحة الآن.
+     * صف لكل طرد للبائع (طلب واحد = صف واحد) بحالة طرده هو، مع البحث والأقسام (نفس الموقع).
+     * يحمل منتجاته في الطلب وقيمة طرده والحالات المسموحة الآن.
      */
-    public function index(Request $request)
+    public function index(Request $request, SellerParcelSearch $search)
     {
         $vendor = $request->user()->sellerProfile;
+        $filters = $request->only(['q', 'view']);
 
-        // طلب البطاقة يظهر للبائع بعد تأكيد الدفع فقط
-        $items = OrderItem::releasedToSellers()->where('vendor_id', $vendor->id)
-            // تحميل مسبق: لا استعلام لكل صف (الحالات المسموحة + بيانات العرض)
-            ->with(['order.items:id,order_id,vendor_id', 'product.primaryImage', 'product.images', 'review'])
-            ->latest('id')
+        // تحميل مسبق: لا استعلام لكل صف
+        $parcels = $search->query($vendor, $filters)
+            ->with(['order:id,order_number,status,created_at,shipping_name', 'order.items' => fn ($items) => $items
+                ->where('vendor_id', $vendor->id)->with('product.primaryImage')])
             ->paginate(20);
 
-        $next = $items->getCollection()->pluck('order')->unique('id')
-            ->mapWithKeys(fn (Order $o) => [$o->id => $this->orders->nextStatuses($o, $vendor)]);
-        // nextStatuses ينشئ طرود الطلبات القديمة إن نقصت: نعيد تحميلها
-        $items->getCollection()->pluck('order')->unique('id')->each->load('shipments');
+        $lateBefore = now()->subDays(EmployeeWorkload::LATE_AFTER_DAYS);
 
         return response()->json([
-            'data' => $items->getCollection()->map(function (OrderItem $i) use ($request, $next, $vendor) {
-                // البائع يرى حالة طرده هو (جزء الطلب الخاص بمتجره)
-                $parcel = $i->order->shipments->firstWhere('seller_profile_id', $vendor->id);
+            'data' => $parcels->getCollection()->map(function (Shipment $parcel) use ($vendor, $lateBefore) {
+                $order = $parcel->order;
+                $items = $order->items;
+                $first = $items->first();
 
-                return (new OrderItemResource($i))->resolve($request) + [
-                    'order_id' => $i->order_id,
-                    'next_statuses' => $next[$i->order_id] ?? [],
-                    'parcel_status' => $parcel?->status,
-                    'parcel_status_label' => $parcel?->statusLabel(),
-                    'tracking_number' => $parcel?->tracking_number,
+                return [
+                    'id' => $parcel->id,
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'order_status' => $order->status,
+                    'created_at' => $order->created_at,
+                    'customer_name' => $order->shipping_name,
+                    'parcel_status' => $parcel->status,
+                    'parcel_status_label' => __($parcel->statusLabel()),
+                    'tracking_number' => $parcel->tracking_number,
+                    'delivery_mode' => $parcel->delivery_mode ?? 'platform',
+                    'seller_delivers' => $parcel->isSellerDelivered(),
+                    'total' => $this->orders->parcelTotals($order, $parcel, $items)['total'] / 100,
+                    'items_count' => (int) $items->sum('quantity'),
+                    'items' => $items->map(fn (OrderItem $item) => [
+                        'product_id' => $item->product_id,
+                        'product_name' => $item->product_name,
+                        'quantity' => (int) $item->quantity,
+                    ])->values(),
+                    'image' => $first?->product?->primaryImage?->thumb_url,
+                    'is_late' => in_array($parcel->status, ['pending', 'processing'], true) && $order->created_at->lte($lateBefore),
+                    'next_statuses' => $this->orders->nextStatuses($order, $vendor),
+                    'can_print_label' => ! in_array($parcel->status, Shipment::CLOSED, true),
                 ];
             })->values(),
-            'meta' => ['current_page' => $items->currentPage(), 'last_page' => $items->lastPage(), 'total' => $items->total()],
+            'meta' => [
+                'current_page' => $parcels->currentPage(), 'last_page' => $parcels->lastPage(), 'total' => $parcels->total(),
+                'view' => $search->view($filters['view'] ?? null),
+                'counts' => $search->counts($vendor),
+            ],
         ]);
     }
 
@@ -66,9 +86,10 @@ class OrderController extends Controller
 
         $parcel = $this->orders->parcelFor($vendor, $order);
         $shared = ! $order->isSingleVendor(); // قبل تحميل بنود المتجر وحده
+        $totals = $this->orders->parcelTotals($order, $parcel);
 
         // طرد البائع في هذا الطلب: كيف يُوصَّل، وكم يحصّل من الزبون، وما الخطوة التالية (مثل صفحة الطلب في الموقع)
-        return (new OrderResource($order->load($this->vendorItems($vendor->id))))->additional(['parcel' => [
+        return (new OrderResource($order->load($this->vendorItems($vendor->id))))->forSeller($totals)->additional(['parcel' => [
             'id' => $parcel->id,
             'status' => $parcel->status,
             'status_label' => __($parcel->statusLabel()),
@@ -77,11 +98,15 @@ class OrderController extends Controller
             'seller_delivers' => $parcel->isSellerDelivered(),
             'cod_amount' => (int) $parcel->cod_amount / 100,
             'shipping_fee' => (int) $parcel->shipping_fee / 100,
+            'total' => $totals['total'] / 100,
             'tracking_number' => $parcel->tracking_number,
             'shipping_governorate' => $order->shipping_governorate,
             'is_shared' => $shared,
             'next_statuses' => $this->orders->nextStatuses($order, $vendor),
             'can_print_label' => ! in_array($parcel->status, Shipment::CLOSED, true),
+            // طرد شركة الشحن بعد شحنه: التسليم يسجّله فريق المنصة
+            'platform_delivers_note' => ! $parcel->isSellerDelivered() && in_array($parcel->status, ['shipped', 'in_transit'], true)
+                ? __(SellerOrderService::PLATFORM_DELIVERS) : null,
         ]]);
     }
 
@@ -105,17 +130,19 @@ class OrderController extends Controller
         $validated = $request->validate([
             'status' => ['required', 'string'],
             'tracking_number' => ['nullable', 'string', 'max:255'],
+            'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         try {
-            $this->orders->updateStatus($vendor, $order, $validated['status'], $validated['tracking_number'] ?? null);
+            $this->orders->updateStatus($vendor, $order, $validated['status'], $validated['tracking_number'] ?? null, $validated['reason'] ?? null);
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
         return response()->json([
             'message' => 'تم تحديث حالة الطلب بنجاح',
-            'data' => new OrderResource($order->fresh()->load($this->vendorItems($vendor->id))),
+            'data' => (new OrderResource($order->fresh()->load($this->vendorItems($vendor->id))))
+                ->forSeller($this->orders->parcelTotals($order, $this->orders->parcelFor($vendor, $order))),
         ]);
     }
 

@@ -27,6 +27,24 @@
     .ts-stat-icon.bg-success { background: #C9962C15; color: #C9962C; }
     .ts-stat-info h5 { margin: 0; font-size: 1.5rem; font-weight: 800; color: #1F2A24; font-family: 'Reem Kufi', sans-serif; }
     .ts-stat-info p { margin: .1rem 0 0; font-size: .85rem; color: #6B7A72; font-family: 'Tajawal', sans-serif; }
+    .ts-view-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: .4rem;
+        padding: .45rem .9rem;
+        border: 1px solid #ECE4D3;
+        border-radius: 20px;
+        background: #fff;
+        color: #1F2A24;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: .9rem;
+    }
+    .ts-view-pill:hover { border-color: #0B5F4A; color: #0B5F4A; }
+    .ts-view-pill.active { background: #0B5F4A; border-color: #0B5F4A; color: #fff; }
+    .ts-view-pill.late:not(.active) { border-color: #C0392B; color: #C0392B; }
+    .ts-view-count { background: rgba(0,0,0,.08); border-radius: 10px; padding: 0 .45rem; font-size: .8rem; }
+    .ts-view-pill.active .ts-view-count { background: rgba(255,255,255,.25); }
     .ts-status-badge {
         display: inline-block;
         padding: .35rem .8rem;
@@ -82,93 +100,83 @@
         </div>
     </nav>
 
-    <!-- بطاقات الإحصائيات -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-6 col-lg-3">
-            <div class="ts-stat-card">
-                <div class="ts-stat-icon bg-primary"><i class="bi bi-cart"></i></div>
-                <div class="ts-stat-info">
-                    <h5>{{ $stats['total'] }}</h5>
-                    <p>طلب إجمالي</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6 col-lg-3">
-            <div class="ts-stat-card">
-                <div class="ts-stat-icon bg-warning"><i class="bi bi-clock"></i></div>
-                <div class="ts-stat-info">
-                    <h5>{{ $stats['pending'] }}</h5>
-                    <p>في الانتظار</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6 col-lg-3">
-            <div class="ts-stat-card">
-                <div class="ts-stat-icon bg-info"><i class="bi bi-box"></i></div>
-                <div class="ts-stat-info">
-                    <h5>{{ $stats['processing'] }}</h5>
-                    <p>قيد التجهيز</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6 col-lg-3">
-            <div class="ts-stat-card">
-                <div class="ts-stat-icon bg-success"><i class="bi bi-check-circle"></i></div>
-                <div class="ts-stat-info">
-                    <h5>{{ $stats['delivered'] }}</h5>
-                    <p>تم التسليم</p>
-                </div>
-            </div>
-        </div>
-    </div>
+    <!-- بحث وأقسام: كل صف طرد متجرك بحالته هو -->
+    <form method="GET" action="{{ route('seller.orders.index') }}" class="d-flex gap-2 mb-3" role="search">
+        <input type="hidden" name="view" value="{{ $view }}">
+        <input type="search" name="q" value="{{ $search }}" class="form-control" maxlength="100"
+               placeholder="{{ __('رقم الطلب، اسم الزبون أو هاتفه') }}" aria-label="{{ __('بحث في الطلبات') }}">
+        <button type="submit" class="btn btn-success px-4"><i class="bi bi-search" aria-hidden="true"></i> {{ __('بحث') }}</button>
+        @if ($search !== '')
+            <a href="{{ route('seller.orders.index', ['view' => $view]) }}" class="btn btn-outline-secondary">{{ __('مسح') }}</a>
+        @endif
+    </form>
 
-    <!-- قائمة الطلبات -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="section-title">
-                <h2>طلباتك</h2>
-                <span class="line"></span>
-            </div>
-        </div>
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        @foreach ($views as $key => $label)
+            <a href="{{ route('seller.orders.index', array_filter(['view' => $key, 'q' => $search])) }}"
+               class="ts-view-pill {{ $view === $key ? 'active' : '' }} {{ $key === 'late' && $counts['late'] > 0 ? 'late' : '' }}"
+               @if ($view === $key) aria-current="page" @endif>
+                {{ __($label) }} <span class="ts-view-count">{{ $counts[$key] }}</span>
+            </a>
+        @endforeach
     </div>
 
     <div class="row">
         <div class="col-12">
-            @if ($orderItems->isEmpty())
+            @if ($parcels->isEmpty())
                 <div class="ts-empty">
                     <i class="bi bi-inbox"></i>
-                    <h4>لا يوجد طلبات على منتجاتك بعد</h4>
-                    <p class="mb-0">عندما يطلب عميل منتجاً من متجرك، سيظهر هنا.</p>
+                    @if ($search !== '' || $view !== 'all')
+                        <h4>{{ __('لا توجد طلبات تطابق البحث') }}</h4>
+                    @else
+                        <h4>لا يوجد طلبات على منتجاتك بعد</h4>
+                        <p class="mb-0">عندما يطلب عميل منتجاً من متجرك، سيظهر هنا.</p>
+                    @endif
                 </div>
             @else
                 <div class="table-responsive">
                     <table class="table align-middle">
                         <thead>
                             <tr>
-                                <th style="width: 15%;">رقم الطلب</th>
-                                <th style="width: 25%;">المنتج</th>
-                                <th style="width: 10%;">الكمية</th>
-                                <th style="width: 15%;">الإجمالي</th>
-                                <th style="width: 15%;">التاريخ</th>
-                                <th style="width: 15%;">الحالة</th>
-                                <th style="width: 15%;">الإجراء</th>
+                                <th>رقم الطلب</th>
+                                <th>{{ __('المنتجات') }}</th>
+                                <th>{{ __('الزبون') }}</th>
+                                <th>{{ __('قيمة طردك') }}</th>
+                                <th>التاريخ</th>
+                                <th>{{ __('حالة طردك') }}</th>
+                                <th>الإجراء</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach ($orderItems as $item)
+                            @foreach ($parcels as $parcel)
+                                @php
+                                    $items = $parcel->order->items;
+                                    $isLate = in_array($parcel->status, ['pending', 'processing'], true)
+                                        && $parcel->order->created_at->lte(now()->subDays(\App\Services\EmployeeWorkload::LATE_AFTER_DAYS));
+                                @endphp
                                 <tr class="ts-order-row">
-                                    <td class="fw-bold">#{{ $item->order->order_number }}</td>
-                                    <td translate="no">{{ $item->product_name }}</td>
-                                    <td>{{ $item->quantity }}</td>
-                                    <td>{{ $item->formatted_subtotal }}</td>
-                                    <td>{{ $item->created_at->format('d M Y') }}</td>
+                                    <td class="fw-bold">#{{ $parcel->order->order_number }}</td>
+                                    <td translate="no">
+                                        @foreach ($items->take(2) as $item)
+                                            <div>{{ $item->product_name }} <span class="text-muted">&times; {{ $item->quantity }}</span></div>
+                                        @endforeach
+                                        @if ($items->count() > 2)
+                                            <div class="small text-muted" translate="yes">{{ __('و:n غيرها', ['n' => $items->count() - 2]) }}</div>
+                                        @endif
+                                    </td>
+                                    <td translate="no">{{ $parcel->order->shipping_name }}</td>
+                                    <td>{{ number_format((int) $items->sum(fn ($i) => (int) $i->subtotal - (int) $i->discount_amount) / 100 + (int) $parcel->shipping_fee / 100) }} ل.س</td>
+                                    <td>{{ $parcel->order->created_at->format('d M Y') }}</td>
                                     <td>
-                                        <span class="ts-status-badge ts-status-{{ $item->order->status }}">
-                                            {{ $item->order->statusLabel() }}
+                                        <span class="ts-status-badge ts-status-{{ in_array($parcel->status, ['in_transit'], true) ? 'shipped' : (in_array($parcel->status, ['returned'], true) ? 'cancelled' : $parcel->status) }}">
+                                            {{ __($parcel->statusLabel()) }}
                                         </span>
+                                        @if ($isLate)
+                                            <div class="small text-danger fw-bold mt-1"><i class="bi bi-alarm" aria-hidden="true"></i> {{ __('متأخر') }}</div>
+                                        @endif
                                     </td>
                                     <td>
-                                        <a href="{{ route('seller.orders.show', $item->order) }}" class="btn btn-outline-secondary btn-sm px-3">عرض التفاصيل</a>
+                                        <a href="{{ route('seller.orders.show', $parcel->order_id) }}" class="btn btn-outline-secondary btn-sm px-3">عرض التفاصيل</a>
                                     </td>
                                 </tr>
                             @endforeach
@@ -176,7 +184,7 @@
                     </table>
                 </div>
                 <div class="text-end mt-3">
-                    {{ $orderItems->links() }}
+                    {{ $parcels->links() }}
                 </div>
             @endif
         </div>

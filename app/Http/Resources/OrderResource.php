@@ -13,9 +13,24 @@ class OrderResource extends JsonResource
     /** صفحة الطلب للمدير والموظف: السجل الزمني وهل يُؤرشف. */
     private bool $staffView = false;
 
+    /**
+     * صفحة الطلب للبائع: مبالغ طرده وحده، لا مبالغ الطلب كله ولا نقاط الزبون ورصيده.
+     *
+     * @var array{subtotal: int, discount: int, shipping_fee: int, total: int}|null
+     */
+    private ?array $sellerTotals = null;
+
     public function forStaff(): static
     {
         $this->staffView = true;
+
+        return $this;
+    }
+
+    /** @param  array{subtotal: int, discount: int, shipping_fee: int, total: int}  $parcelTotals  من SellerOrderService::parcelTotals */
+    public function forSeller(array $parcelTotals): static
+    {
+        $this->sellerTotals = $parcelTotals;
 
         return $this;
     }
@@ -31,7 +46,7 @@ class OrderResource extends JsonResource
             $paymentStatus = 'paid';
         }
 
-        return [
+        $data = [
             'id' => $this->id,
             'order_number' => $this->order_number,
             'status' => $this->status,
@@ -70,5 +85,21 @@ class OrderResource extends JsonResource
             'timeline' => $this->when($this->staffView, fn () => app(OrderTimeline::class)->forApi($this->resource)),
             'archive_blocker' => $this->when($this->staffView, fn () => $this->archived_at ? null : app(OrderArchiver::class)->blocker($this->resource)),
         ];
+
+        if ($this->sellerTotals !== null) {
+            $data = array_merge($data, [
+                'subtotal' => $this->sellerTotals['subtotal'] / 100,
+                'shipping_fee' => $this->sellerTotals['shipping_fee'] / 100,
+                'discount_amount' => $this->sellerTotals['discount'] / 100,
+                'total' => $this->sellerTotals['total'] / 100,
+                'points_redeemed' => 0,
+                'points_discount' => 0,
+                'gift_balance_used' => 0,
+                'points_earned' => 0,
+                'shipping_debt_charged' => 0,
+            ]);
+        }
+
+        return $data;
     }
 }

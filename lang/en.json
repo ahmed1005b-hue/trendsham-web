@@ -3855,5 +3855,17 @@
     "ألغى طرد «:store» في الطلب :order — السبب: :reason": "Cancelled the \":store\" parcel in order :order — reason: :reason",
     "و:n غيرها": "and :n more",
     "طرود متأخرة: :n لم تُشحن بعد": "Late parcels: :n not shipped yet",
-    "مضى أكثر من :days أيام على هذه الطلبات ولم تُشحن: :orders. جهّزها واشحنها، أو ألغِ ما لا تستطيع تجهيزه حتى يعرف الزبون.": "More than :days days have passed and these orders are not shipped yet: :orders. Prepare and ship them, or cancel what you cannot prepare so the customer knows."
+    "مضى أكثر من :days أيام على هذه الطلبات ولم تُشحن: :orders. جهّزها واشحنها، أو ألغِ ما لا تستطيع تجهيزه حتى يعرف الزبون.": "More than :days days have passed and these orders are not shipped yet: :orders. Prepare and ship them, or cancel what you cannot prepare so the customer knows.",
+    "مشحونة": "Shipped",
+    "الزبون": "Customer",
+    "قيمة طردك": "Your parcel value",
+    "رقم الطلب، اسم الزبون أو هاتفه": "Order number, customer name or phone",
+    "بحث في الطلبات": "Search orders",
+    "أجرة شحن طردك:": "Your parcel shipping fee:",
+    "الخصم:": "Discount:",
+    "متأخر": "Late",
+    "لا توجد طلبات تطابق البحث": "No orders match your search",
+    "سبب الإلغاء (يصل للزبون)": "Cancellation reason (sent to the customer)",
+    "اكتب سبب الإلغاء حتى يعرفه الزبون.": "Write the cancellation reason so the customer knows.",
+    "طرد شركة الشحن يسجّل تسليمه فريق المنصة بعد تأكيد المندوب.": "For a courier parcel, the platform team records delivery once the courier confirms it."
 }
