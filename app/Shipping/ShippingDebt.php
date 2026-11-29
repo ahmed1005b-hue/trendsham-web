@@ -9,8 +9,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * رفض الزبون استلام طلبه: المنصة تدفع أجرة الشحن للشركة، وتُسجَّل ديناً على الزبون
- * يُضاف إلى طلبه القادم، ويُمنع من الدفع عند الاستلام شهراً.
+ * رفض الزبون استلام طلبه: المنصة تدفع أجرة الشحن للشركة (أو للمتجر إن وصّله بنفسه)،
+ * وتُسجَّل ديناً على الزبون يُضاف إلى طلبه القادم، ويُمنع من الدفع عند الاستلام شهراً.
  */
 class ShippingDebt
 {
@@ -40,6 +40,7 @@ class ShippingDebt
             $order->update(['refused_at' => $order->refused_at ?? now()]);
             $debt = $order->payment_status === 'paid' ? 0 : (int) max($locked->shipping_cost, $locked->shipping_fee);
             app(ParcelService::class)->change($locked, 'cancelled');
+            app(SellerCashSettlement::class)->payRefusedDelivery($order, $locked);
 
             $user = User::whereKey($order->user_id)->lockForUpdate()->firstOrFail();
             $until = now()->addDays(self::COD_BLOCK_DAYS);
@@ -52,6 +53,13 @@ class ShippingDebt
         });
 
         $order = $parcel->order()->first();
+        if ($parcel->delivery_mode === 'pickup') {
+            AppNotification::send($order->user_id, 'order_refused', 'أُلغي طرد لم تستلمه',
+                'لم تحضر لاستلام طردك من المحل في الطلب '.$order->order_number.'، فأُلغي، ولا يمكنك الدفع عند الاستلام لمدة شهر.',
+                route('customer.orders.show', $order));
+
+            return $added;
+        }
         AppNotification::send($order->user_id, 'order_refused', 'سُجّل رفض استلام طلبك',
             $added > 0
                 ? 'رفضت استلام الطلب '.$order->order_number.'. أجرة الشحن ('.number_format($added / 100).' ل.س) ستُضاف إلى طلبك القادم، ولا يمكنك الدفع عند الاستلام لمدة شهر.'

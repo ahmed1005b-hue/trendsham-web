@@ -4,6 +4,7 @@ namespace App\Shipping;
 
 use App\Models\PlatformSetting;
 use App\Models\SellerProfile;
+use App\Models\StoreShippingSetting;
 use Illuminate\Support\Collection;
 
 /**
@@ -50,7 +51,7 @@ class ShippingQuote
             $grams = (int) $vendorItems->sum(fn ($item) => (int) $item->product->weight_grams * (int) $item->quantity);
             $isHeavy = $grams >= self::HEAVY_FROM_GRAMS;
             $goods = (int) $vendorItems->sum(fn ($item) => (int) ($item->subtotal ?? 0));
-            $prep = (int) ($setting?->prep_days ?? 1);
+            [$platformMin, $platformMax] = self::etaDays('platform', $setting);
             $canPickup = (bool) $setting?->offersPickup();
 
             $parcel = [
@@ -61,28 +62,46 @@ class ShippingQuote
                 'fee' => ($isHeavy ? $heavy : $light) + $homeExtra,
                 'mode' => 'platform',
                 'free' => false,
-                'eta_min' => $prep + self::PLATFORM_DAYS[0],
-                'eta_max' => $prep + self::PLATFORM_DAYS[1],
+                'eta_min' => $platformMin,
+                'eta_max' => $platformMax,
                 'can_pickup' => $canPickup,
                 'pickup_address' => $canPickup ? $setting->pickup_address : null,
             ];
 
             if ($canPickup && in_array((int) $vendorId, $pickupVendorIds, true)) {
-                return [...$parcel, 'fee' => 0, 'mode' => 'pickup', 'free' => true, 'eta_min' => $prep, 'eta_max' => $prep];
+                [$min, $max] = self::etaDays('pickup', $setting);
+
+                return [...$parcel, 'fee' => 0, 'mode' => 'pickup', 'free' => true, 'eta_min' => $min, 'eta_max' => $max];
             }
 
             $rate = $governorate ? $vendor?->shippingRates->firstWhere('governorate', $governorate) : null;
             if ($method === 'home' && $rate && $vendor && $this->selfDelivery->status($vendor)['active']) {
                 $free = $setting->free_over !== null && $setting->free_over > 0 && $goods >= $setting->free_over;
-                $days = $prep + max(0, (int) $setting->delivery_days);
+                [$min, $max] = self::etaDays('self', $setting);
 
-                return [...$parcel, 'fee' => $free ? 0 : $rate->fee, 'mode' => 'self', 'free' => $free || $rate->fee === 0, 'eta_min' => $days, 'eta_max' => $days + 1];
+                return [...$parcel, 'fee' => $free ? 0 : $rate->fee, 'mode' => 'self', 'free' => $free || $rate->fee === 0, 'eta_min' => $min, 'eta_max' => $max];
             }
 
             return $parcel;
         })->values()->all();
 
         return ['fee' => (int) array_sum(array_column($parcels, 'fee')), 'parcels' => $parcels];
+    }
+
+    /**
+     * كم يوماً بعد الطلب يصل الطرد (أو يجهز للاستلام): عند الطلب وبعده (صفحة الطلب).
+     *
+     * @return array{0: int, 1: int}
+     */
+    public static function etaDays(string $mode, ?StoreShippingSetting $setting): array
+    {
+        $prep = (int) ($setting?->prep_days ?? 1);
+
+        return match ($mode) {
+            'pickup' => [$prep, $prep],
+            'self' => [$prep + max(0, (int) $setting?->delivery_days), $prep + max(0, (int) $setting?->delivery_days) + 1],
+            default => [$prep + self::PLATFORM_DAYS[0], $prep + self::PLATFORM_DAYS[1]],
+        };
     }
 
     public static function method(?string $value): string

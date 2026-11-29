@@ -155,6 +155,10 @@
                                     الحالة:
                                     <span class="ts-status-label ts-status-{{ $shipment->status }}">{{ __($shipment->statusLabel()) }}</span>
                                 </p>
+                                @php $shipment->setRelation('order', $order); @endphp
+                                @if ($expected = $shipment->expectedLabel())
+                                    <p class="small text-muted mb-1"><i class="bi bi-calendar-event" aria-hidden="true"></i> {{ $expected }}</p>
+                                @endif
                                 @if ($shipment->isSellerDelivered())
                                     <p class="small mb-1"><i class="bi {{ $shipment->delivery_mode === 'pickup' ? 'bi-shop' : 'bi-scooter' }}" aria-hidden="true"></i> {{ $shipment->deliveryModeLabel() }}
                                         @if ($shipment->delivery_mode === 'pickup' && $shipment->seller?->shippingSetting?->pickup_address)

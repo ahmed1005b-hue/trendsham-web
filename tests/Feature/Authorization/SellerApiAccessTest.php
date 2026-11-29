@@ -44,6 +44,7 @@ class SellerApiAccessTest extends TestCase
         ['POST', 'api/v1/seller/support/{supportConversation}/message', 'supportConversation', ['body' => 'x']],
         ['POST', 'api/v1/seller/questions/{question}/answer', 'question', ['answer' => 'x']],
         ['PUT', 'api/v1/seller/orders/{order}/status', 'order', ['status' => 'shipped']],
+        ['POST', 'api/v1/seller/orders/{order}/refused', 'order', []],
         ['GET', 'api/v1/seller/orders/{order}', 'order', []],
         ['GET', 'api/v1/seller/orders/{order}/label', 'order', []],
         ['GET', 'api/v1/seller/coupons/{campaign}', 'campaign', []],

@@ -311,6 +311,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('/daily-deals/{deal}', [SellerDailyDealController::class, 'destroy']);
         Route::post('/daily-deals/{deal}/toggle', [SellerDailyDealController::class, 'toggle']);
         Route::put('/orders/{order}/status', [SellerOrderController::class, 'updateStatus']);
+        Route::post('/orders/{order}/refused', [SellerOrderController::class, 'refused']);
         Route::get('/orders/{order}', [SellerOrderController::class, 'show']);
         Route::get('/orders/{order}/label', [SellerOrderController::class, 'label']);
 

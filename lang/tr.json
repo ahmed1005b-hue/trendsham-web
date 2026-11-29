@@ -3868,5 +3868,17 @@
     "لا توجد طلبات تطابق البحث": "Aramanızla eşleşen sipariş yok",
     "سبب الإلغاء (يصل للزبون)": "İptal nedeni (müşteriye iletilir)",
     "اكتب سبب الإلغاء حتى يعرفه الزبون.": "Müşterinin bilmesi için iptal nedenini yazın.",
-    "طرد شركة الشحن يسجّل تسليمه فريق المنصة بعد تأكيد المندوب.": "Kargo firması paketinin teslimini, kurye onayladıktan sonra platform ekibi kaydeder."
+    "طرد شركة الشحن يسجّل تسليمه فريق المنصة بعد تأكيد المندوب.": "Kargo firması paketinin teslimini, kurye onayladıktan sonra platform ekibi kaydeder.",
+    "جاهز للاستلام من المحل": "Mağazadan teslim almaya hazır",
+    "الوصول المتوقع: :date": "Tahmini varış: :date",
+    "الوصول المتوقع: بين :from و:to": "Tahmini varış: :from ile :to arası",
+    "جاهز للاستلام المتوقع: :date": "Tahmini teslim almaya hazır: :date",
+    "صار الطرد جاهزاً للاستلام من المحل": "Paket mağazadan teslim almaya hazır hale geldi",
+    "رفض استلام طرد شركة الشحن يسجّله فريق المنصة.": "Kargo firması paketinin reddini platform ekibi kaydeder.",
+    "يُسجَّل الرفض لطرد خرج للزبون أو صار جاهزاً للاستلام فقط.": "Ret yalnızca müşteriye çıkmış veya teslim almaya hazır bir paket için kaydedilebilir.",
+    "سُجّل أن الزبون لم يحضر لاستلام طردك، فأُلغي وعادت كمياته إلى مخزونك.": "Müşterinin paketinizi almaya gelmediği kaydedildi. Paket iptal edildi ve miktarları stoğunuza döndü.",
+    "سُجّل رفض الزبون استلام طردك، فأُلغي وعادت كمياته إلى مخزونك، وأُضيفت أجرة توصيله لمحفظتك.": "Müşterinin paketinizi reddettiği kaydedildi. Paket iptal edildi, miktarları stoğunuza döndü ve teslimat ücreti cüzdanınıza eklendi.",
+    "الزبون لم يحضر لاستلام طردك؟ سيُلغى الطرد وتعود كمياته للمخزون، ويُمنع الزبون من الدفع عند الاستلام شهراً.": "Müşteri paketinizi almaya gelmedi mi? Paket iptal edilir, miktarları stoğa döner ve müşteri bir ay kapıda ödeme yapamaz.",
+    "الزبون رفض استلام طردك؟ سيُلغى الطرد وتعود كمياته للمخزون، وتُضاف أجرة التوصيل لمحفظتك ديناً على الزبون.": "Müşteri paketinizi reddetti mi? Paket iptal edilir, miktarları stoğa döner ve teslimat ücreti müşteriye borç olarak cüzdanınıza eklenir.",
+    "الزبون لم يحضر للاستلام": "Müşteri teslim almaya gelmedi"
 }

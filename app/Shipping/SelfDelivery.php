@@ -31,7 +31,9 @@ class SelfDelivery
         $limit = (int) ($settings->seller_debt_limit ?? 10000000);
         $minOrders = (int) ($settings->self_delivery_min_orders ?? 5);
         $debt = self::debt($seller);
-        $delivered = Shipment::where('seller_profile_id', $seller->id)->where('status', 'delivered')->count();
+        // تُحسب طرود شركة الشحن فقط: طرد يسلّمه البائع بنفسه (أو يستلمه الزبون من محله) يعلّمه هو
+        $delivered = Shipment::where('seller_profile_id', $seller->id)->where('status', 'delivered')
+            ->where('delivery_mode', 'platform')->count();
 
         $reason = match (true) {
             ($seller->shippingSetting?->mode ?? 'platform') !== 'self' => null,

@@ -79,7 +79,7 @@ class OrderResource extends JsonResource
             'payment' => new PaymentResource($this->whenLoaded('payment')),
             // المتحكمات تحمّل shipment (مفرد) غالباً؛ نعرضها ضمن shipments ليقرأها التطبيق.
             'shipments' => $this->relationLoaded('shipments')
-                ? ShipmentResource::collection($this->shipments)
+                ? ShipmentResource::collection($this->shipments->each->setRelation('order', $this->resource))
                 : ShipmentResource::collection($this->relationLoaded('shipment') && $this->shipment ? collect([$this->shipment]) : collect()),
             'created_at' => $this->created_at,
             'timeline' => $this->when($this->staffView, fn () => app(OrderTimeline::class)->forApi($this->resource)),

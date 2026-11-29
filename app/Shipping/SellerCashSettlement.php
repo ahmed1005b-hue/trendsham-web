@@ -49,6 +49,27 @@ class SellerCashSettlement
         $parcel->forceFill(['cash_settled_at' => now()])->save();
     }
 
+    /**
+     * رفض الزبون طرداً وصّله المتجر بنفسه: تعب البائع في التوصيل، فتُضاف أجرته لمحفظته
+     * (المنصة تقبضها من الزبون ديناً مع طلبه القادم، كما تدفع لشركة الشحن في طرودها).
+     */
+    public function payRefusedDelivery(Order $order, Shipment $parcel): void
+    {
+        if ($parcel->delivery_mode !== 'self' || (int) $parcel->shipping_cost <= 0) {
+            return;
+        }
+        $seller = SellerProfile::find($parcel->seller_profile_id);
+        if (! $seller) {
+            return;
+        }
+
+        $seller->walletOrCreate()->applyTransaction('credit', (int) $parcel->shipping_cost, 'adjustment', [
+            'note' => "أجرة توصيل طرد رفضه الزبون: طلب #{$order->order_number}",
+        ]);
+        $this->ledger->post($seller->user_id, LedgerType::SELF_SHIPPING, 0, $parcel->shipping_cost / 100,
+            "أجرة توصيل طرد مرفوض: طلب #{$order->order_number}", 'shipment', $parcel->id);
+    }
+
     /** إلغاء طرد بعد تسليمه: يُعكس ما سُجّل له. */
     public function reverse(Order $order, Shipment $parcel): void
     {

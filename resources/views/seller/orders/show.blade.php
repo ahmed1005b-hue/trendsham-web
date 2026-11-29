@@ -132,7 +132,7 @@
                         <div class="d-flex gap-2 mb-2">
                             <select name="status" class="ts-status-select">
                                 @foreach ($nextStatuses as $key)
-                                    <option value="{{ $key }}">{{ __(App\Models\Shipment::STATUS_LABELS[$key]) }}</option>
+                                    <option value="{{ $key }}">{{ __(App\Models\Shipment::labelFor($key, $parcel->delivery_mode)) }}</option>
                                 @endforeach
                             </select>
                             <button class="btn btn-primary btn-sm px-3">تحديث</button>
@@ -161,6 +161,16 @@
                     @endif
                 @else
                     <p class="small text-muted mb-0">{{ __('لا توجد خطوة تالية لطردك.') }}</p>
+                @endif
+                @if ($canRecordRefusal)
+                    <form action="{{ route('seller.orders.refused', $order) }}" method="POST" class="mt-2"
+                          data-confirm="{{ $parcel->delivery_mode === 'pickup' ? __('الزبون لم يحضر لاستلام طردك؟ سيُلغى الطرد وتعود كمياته للمخزون، ويُمنع الزبون من الدفع عند الاستلام شهراً.') : __('الزبون رفض استلام طردك؟ سيُلغى الطرد وتعود كمياته للمخزون، وتُضاف أجرة التوصيل لمحفظتك ديناً على الزبون.') }}">
+                        @csrf
+                        <button class="btn btn-outline-danger btn-sm w-100">
+                            <i class="bi bi-x-octagon" aria-hidden="true"></i>
+                            {{ $parcel->delivery_mode === 'pickup' ? __('الزبون لم يحضر للاستلام') : __('الزبون رفض الاستلام') }}
+                        </button>
+                    </form>
                 @endif
                 @if (! $parcel->isSellerDelivered() && in_array($parcel->status, ['shipped', 'in_transit'], true))
                     <p class="small text-muted mt-2 mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ __(App\Services\SellerOrderService::PLATFORM_DELIVERS) }}</p>

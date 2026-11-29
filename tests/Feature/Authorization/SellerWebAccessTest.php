@@ -54,6 +54,7 @@ class SellerWebAccessTest extends TestCase
         ['GET', 'seller/orders/{order}', 'order', []],
         ['GET', 'seller/orders/{order}/label', 'order', []],
         ['POST', 'seller/orders/{order}/status', 'order', ['status' => 'shipped']],
+        ['POST', 'seller/orders/{order}/refused', 'order', []],
         ['GET', 'seller/returns/{returnRequest}', 'returnRequest', []],
         ['POST', 'seller/returns/{returnRequest}/approve', 'returnRequest', ['note' => 'x']],
         ['POST', 'seller/returns/{returnRequest}/reject', 'returnRequest', ['note' => 'x']],

@@ -25,7 +25,7 @@ class OrderController extends Controller
         Gate::authorize('view', $order);
 
         app(ParcelService::class)->ensureFor($order);
-        $order->load('items.review', 'items.product', 'payment', 'shipments.seller', 'shipments.shippingCompany');
+        $order->load('items.review', 'items.product', 'payment', 'shipments.seller.shippingSetting', 'shipments.shippingCompany');
 
         $canRequestReturn = $order->items->contains(fn ($item) => $returns->returnableQuantity($item) > 0);
 

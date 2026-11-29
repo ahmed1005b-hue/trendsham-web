@@ -39,7 +39,8 @@ class OrderTimeline
         $several = $order->shipments->count() > 1;
         foreach ($order->shipments as $parcel) {
             $store = $several ? ' — '.($parcel->seller?->store_name ?? __('المتجر')) : '';
-            $events[] = $this->event($parcel->shipped_at, 'shipped', 'bi-truck', __('شُحن الطرد').$store);
+            $events[] = $this->event($parcel->shipped_at, 'shipped', 'bi-truck',
+                ($parcel->delivery_mode === 'pickup' ? __('صار الطرد جاهزاً للاستلام من المحل') : __('شُحن الطرد')).$store);
             $events[] = $this->event($parcel->delivered_at, 'delivered', 'bi-check2-circle', __('سُلّم الطرد').$store);
             $events[] = $this->event($parcel->refused_at, 'refused', 'bi-x-octagon', __('رفض الزبون استلام الطرد').$store);
             $events[] = $this->event($parcel->cancelled_at, 'cancelled', 'bi-x-circle', __('أُلغي الطرد').$store);

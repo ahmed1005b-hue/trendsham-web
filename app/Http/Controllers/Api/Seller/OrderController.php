@@ -7,7 +7,6 @@ use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Shipment;
-use App\Services\EmployeeWorkload;
 use App\Services\Pdf\PdfService;
 use App\Services\SellerOrderService;
 use App\Services\SellerParcelSearch;
@@ -38,7 +37,7 @@ class OrderController extends Controller
                 ->where('vendor_id', $vendor->id)->with('product.primaryImage')])
             ->paginate(20);
 
-        $lateBefore = now()->subDays(EmployeeWorkload::LATE_AFTER_DAYS);
+        $lateBefore = now()->subDays(Shipment::lateAfterDays($vendor->shippingSetting?->prep_days));
 
         return response()->json([
             'data' => $parcels->getCollection()->map(function (Shipment $parcel) use ($vendor, $lateBefore) {
@@ -103,6 +102,11 @@ class OrderController extends Controller
             'shipping_governorate' => $order->shipping_governorate,
             'is_shared' => $shared,
             'next_statuses' => $this->orders->nextStatuses($order, $vendor),
+            // اسم كل حالة لطريقة التوصيل (الاستلام من المحل: «جاهز للاستلام» بدل «تم الشحن»)
+            'next_status_labels' => collect($this->orders->nextStatuses($order, $vendor))
+                ->mapWithKeys(fn (string $s) => [$s => __(Shipment::labelFor($s, $parcel->delivery_mode))]),
+            'can_record_refusal' => $this->orders->canRecordRefusal($parcel),
+            'expected_label' => $parcel->expectedLabel(),
             'can_print_label' => ! in_array($parcel->status, Shipment::CLOSED, true),
             // طرد شركة الشحن بعد شحنه: التسليم يسجّله فريق المنصة
             'platform_delivers_note' => ! $parcel->isSellerDelivered() && in_array($parcel->status, ['shipped', 'in_transit'], true)
@@ -144,6 +148,20 @@ class OrderController extends Controller
             'data' => (new OrderResource($order->fresh()->load($this->vendorItems($vendor->id))))
                 ->forSeller($this->orders->parcelTotals($order, $this->orders->parcelFor($vendor, $order))),
         ]);
+    }
+
+    /** الزبون رفض استلام طرد وصّله المتجر بنفسه، أو لم يحضر لاستلامه من المحل. */
+    public function refused(Request $request, Order $order)
+    {
+        $vendor = $request->user()->sellerProfile;
+
+        try {
+            $this->orders->recordRefusal($vendor, $order);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['message' => SellerOrderService::refusalMessage($this->orders->parcelFor($vendor, $order))]);
     }
 
     private function vendorItems(int $vendorId): array

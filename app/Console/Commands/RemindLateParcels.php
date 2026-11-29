@@ -5,14 +5,13 @@ namespace App\Console\Commands;
 use App\Models\AppNotification;
 use App\Models\SellerProfile;
 use App\Models\Shipment;
-use App\Services\EmployeeWorkload;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * تنبيه يومي لكل متجر عنده طرود لم يشحنها بعد مضي EmployeeWorkload::LATE_AFTER_DAYS أيام
- * (نفس تعريف «متأخرة» عند فريق المنصة). إشعار واحد لكل متجر يذكر أرقام الطلبات.
+ * تنبيه يومي لكل متجر عنده طرود لم يشحنها بعد مهلتها (Shipment::scopeLate: ثلاثة أيام
+ * أو مدة تجهيزه إن كانت أطول — نفس تعريف «متأخرة» عند فريق المنصة). إشعار واحد لكل متجر.
  */
 class RemindLateParcels extends Command
 {
@@ -29,7 +28,7 @@ class RemindLateParcels extends Command
     {
         $sent = 0;
         $this->lateParcels()
-            ->with(['order:id,order_number', 'seller:id,user_id,status'])
+            ->with(['order:id,order_number', 'seller:id,user_id,status', 'seller.shippingSetting'])
             ->get()
             ->groupBy('seller_profile_id')
             ->each(function (Collection $parcels) use (&$sent) {
@@ -46,14 +45,12 @@ class RemindLateParcels extends Command
         return self::SUCCESS;
     }
 
-    /** طرود قيد المراجعة أو التجهيز في طلبات وصلت للبائع منذ المهلة ولم تُؤرشف. */
+    /** طرود متأخرة في طلبات وصلت للبائع ولم تُؤرشف. */
     private function lateParcels(): Builder
     {
         return Shipment::query()
-            ->whereIn('status', ['pending', 'processing'])
-            ->whereHas('order', fn (Builder $order) => $order->releasedToSellers()
-                ->whereNull('archived_at')
-                ->where('created_at', '<=', now()->subDays(EmployeeWorkload::LATE_AFTER_DAYS)))
+            ->late()
+            ->whereHas('order', fn (Builder $order) => $order->releasedToSellers()->whereNull('archived_at'))
             ->orderBy('order_id');
     }
 
@@ -73,7 +70,7 @@ class RemindLateParcels extends Command
         AppNotification::send($seller->user_id, self::TYPE,
             __('طرود متأخرة: :n لم تُشحن بعد', ['n' => $parcels->count()]),
             __('مضى أكثر من :days أيام على هذه الطلبات ولم تُشحن: :orders. جهّزها واشحنها، أو ألغِ ما لا تستطيع تجهيزه حتى يعرف الزبون.', [
-                'days' => EmployeeWorkload::LATE_AFTER_DAYS,
+                'days' => Shipment::lateAfterDays($seller->shippingSetting?->prep_days),
                 'orders' => $listed,
             ]),
             $link);

@@ -3867,5 +3867,17 @@
     "لا توجد طلبات تطابق البحث": "No orders match your search",
     "سبب الإلغاء (يصل للزبون)": "Cancellation reason (sent to the customer)",
     "اكتب سبب الإلغاء حتى يعرفه الزبون.": "Write the cancellation reason so the customer knows.",
-    "طرد شركة الشحن يسجّل تسليمه فريق المنصة بعد تأكيد المندوب.": "For a courier parcel, the platform team records delivery once the courier confirms it."
+    "طرد شركة الشحن يسجّل تسليمه فريق المنصة بعد تأكيد المندوب.": "For a courier parcel, the platform team records delivery once the courier confirms it.",
+    "جاهز للاستلام من المحل": "Ready for pickup at the shop",
+    "الوصول المتوقع: :date": "Expected arrival: :date",
+    "الوصول المتوقع: بين :from و:to": "Expected arrival: between :from and :to",
+    "جاهز للاستلام المتوقع: :date": "Expected ready for pickup: :date",
+    "صار الطرد جاهزاً للاستلام من المحل": "The parcel became ready for pickup at the shop",
+    "رفض استلام طرد شركة الشحن يسجّله فريق المنصة.": "Refusal of a courier parcel is recorded by the platform team.",
+    "يُسجَّل الرفض لطرد خرج للزبون أو صار جاهزاً للاستلام فقط.": "A refusal can only be recorded for a parcel that went out to the customer or is ready for pickup.",
+    "سُجّل أن الزبون لم يحضر لاستلام طردك، فأُلغي وعادت كمياته إلى مخزونك.": "Recorded that the customer did not come to collect your parcel. It was cancelled and its quantities went back to your stock.",
+    "سُجّل رفض الزبون استلام طردك، فأُلغي وعادت كمياته إلى مخزونك، وأُضيفت أجرة توصيله لمحفظتك.": "Recorded that the customer refused your parcel. It was cancelled, its quantities went back to your stock, and the delivery fee was added to your wallet.",
+    "الزبون لم يحضر لاستلام طردك؟ سيُلغى الطرد وتعود كمياته للمخزون، ويُمنع الزبون من الدفع عند الاستلام شهراً.": "The customer did not come to collect your parcel? The parcel will be cancelled, its quantities return to stock, and the customer cannot pay on delivery for a month.",
+    "الزبون رفض استلام طردك؟ سيُلغى الطرد وتعود كمياته للمخزون، وتُضاف أجرة التوصيل لمحفظتك ديناً على الزبون.": "The customer refused your parcel? The parcel will be cancelled, its quantities return to stock, and the delivery fee is added to your wallet as a debt on the customer.",
+    "الزبون لم يحضر للاستلام": "Customer did not come to collect"
 }

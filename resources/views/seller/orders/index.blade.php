@@ -152,7 +152,7 @@
                                 @php
                                     $items = $parcel->order->items;
                                     $isLate = in_array($parcel->status, ['pending', 'processing'], true)
-                                        && $parcel->order->created_at->lte(now()->subDays(\App\Services\EmployeeWorkload::LATE_AFTER_DAYS));
+                                        && $parcel->order->created_at->lte(now()->subDays(\App\Models\Shipment::lateAfterDays($vendor->shippingSetting?->prep_days)));
                                 @endphp
                                 <tr class="ts-order-row">
                                     <td class="fw-bold">#{{ $parcel->order->order_number }}</td>

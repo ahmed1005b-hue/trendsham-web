@@ -59,8 +59,7 @@ class SellerParcelSearch
         return match ($view) {
             'new' => $query->where('status', 'pending'),
             'processing' => $query->where('status', 'processing'),
-            'late' => $query->whereIn('status', ['pending', 'processing'])
-                ->whereHas('order', fn (Builder $order) => $order->where('created_at', '<=', now()->subDays(EmployeeWorkload::LATE_AFTER_DAYS))),
+            'late' => $query->late(),
             'shipped' => $query->whereIn('status', ['shipped', 'in_transit']),
             'delivered' => $query->where('status', 'delivered'),
             'cancelled' => $query->whereIn('status', Shipment::CLOSED),

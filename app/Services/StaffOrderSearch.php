@@ -58,12 +58,11 @@ class StaffOrderSearch
             ->latest('id');
     }
 
-    /** طلبات وصلت للبائعين ولم تُشحن بعد مضي LATE_AFTER_DAYS أيام. */
+    /** طلبات وصلت للبائعين وفيها طرد لم يُشحن بعد مهلته (Shipment::scopeLate). */
     public function late(Builder $query): Builder
     {
         return $query->releasedToSellers()
-            ->whereIn('status', ['pending', 'paid', 'processing'])
-            ->where('created_at', '<=', now()->subDays(EmployeeWorkload::LATE_AFTER_DAYS));
+            ->whereHas('shipments', fn (Builder $parcels) => $parcels->late());
     }
 
     /** العرض المطلوب، والموظف لا يرى الأرشيف فيعود للحالية. */

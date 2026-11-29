@@ -26,7 +26,7 @@ class OrderController extends Controller
         Gate::authorize('view', $order);
 
         app(ParcelService::class)->ensureFor($order);
-        $order->load('items.review', 'items.product.primaryImage', 'items.product.images', 'items.product.activeDailyDeal', 'items.vendor', 'payment', 'shipments.seller', 'shipments.shippingCompany');
+        $order->load('items.review', 'items.product.primaryImage', 'items.product.images', 'items.product.activeDailyDeal', 'items.vendor', 'payment', 'shipments.seller.shippingSetting', 'shipments.shippingCompany');
 
         return new OrderResource($order);
     }

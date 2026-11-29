@@ -13,12 +13,21 @@ class ShipmentResource extends JsonResource
             return [];
         }
 
+        $window = $this->expectedWindow();
+
         return [
             'id' => $this->id,
             'seller_profile_id' => $this->seller_profile_id,
             'seller_name' => $this->whenLoaded('seller', fn () => $this->seller?->store_name),
             'status' => $this->status,
-            'status_label' => $this->statusLabel(),
+            'status_label' => __($this->statusLabel()),
+            'delivery_mode' => $this->delivery_mode ?? 'platform',
+            // يستلمه الزبون من محل المتجر: العنوان
+            'pickup_address' => $this->delivery_mode === 'pickup' ? $this->seller?->shippingSetting?->pickup_address : null,
+            // موعد الوصول المتوقع (أو جاهزية الاستلام) للطرد الذي لم يُسلَّم بعد
+            'expected_from' => $window['from'] ?? null,
+            'expected_to' => $window['to'] ?? null,
+            'expected_label' => $this->expectedLabel(),
             'shipping_fee' => (int) $this->shipping_fee / 100,
             'refund_amount' => (int) $this->refund_amount / 100,
             'refused' => $this->refused_at !== null,

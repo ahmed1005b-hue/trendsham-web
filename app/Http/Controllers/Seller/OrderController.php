@@ -50,6 +50,7 @@ class OrderController extends Controller
             'vendor' => $vendor,
             'parcel' => $parcel,
             'parcelTotals' => $service->parcelTotals($order, $parcel),
+            'canRecordRefusal' => $service->canRecordRefusal($parcel),
             'nextStatuses' => $service->nextStatuses($order, $vendor),
             'isShared' => ! $order->isSingleVendor(),
         ]);
@@ -84,5 +85,20 @@ class OrderController extends Controller
         }
 
         return back()->with('success', 'تم تحديث حالة الطلب بنجاح.');
+    }
+
+    /** الزبون رفض استلام طرد وصّله المتجر بنفسه، أو لم يحضر لاستلامه من المحل. */
+    public function refused(Request $request, Order $order)
+    {
+        $vendor = $request->user()->sellerProfile;
+        $service = app(SellerOrderService::class);
+
+        try {
+            $service->recordRefusal($vendor, $order);
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', SellerOrderService::refusalMessage($service->parcelFor($vendor, $order)));
     }
 }

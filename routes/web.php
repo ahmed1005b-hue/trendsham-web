@@ -440,6 +440,7 @@ Route::middleware(['auth', 'role:seller', 'seller.store'])->prefix('seller')->na
     Route::get('/orders/{order}', [SellerOrderController::class, 'show'])->name('orders.show');
     Route::get('/orders/{order}/label', [SellerOrderController::class, 'label'])->name('orders.label');
     Route::post('/orders/{order}/status', [SellerOrderController::class, 'updateStatus'])->name('orders.updateStatus');
+    Route::post('/orders/{order}/refused', [SellerOrderController::class, 'refused'])->name('orders.refused');
 
     // إعدادات الشحن: شركة الشحن أو توصيل المتجر بنفسه بأسعاره لكل محافظة، والاستلام من المحل
     Route::get('/shipping', [ShippingSettingsController::class, 'edit'])->name('shipping.edit');

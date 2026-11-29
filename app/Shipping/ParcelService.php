@@ -147,10 +147,14 @@ class ParcelService
 
         [$parcel, $changed] = $result;
         if ($changed) {
-            $parcel->loadMissing('seller', 'order');
+            $parcel->loadMissing('seller.shippingSetting', 'order');
+            // جاهز للاستلام من المحل: يعرف الزبون أين يذهب
+            $pickupAt = $parcel->delivery_mode === 'pickup' && in_array($to, ['shipped', 'in_transit'], true)
+                ? $parcel->seller?->shippingSetting?->pickup_address : null;
             AppNotification::send($parcel->order->user_id, 'shipment_updated',
                 'تحديث على طلبك #'.$parcel->order->order_number,
                 'طرد '.($parcel->seller?->store_name ?? 'المتجر').': '.$parcel->statusLabel()
+                    .($pickupAt ? ' - العنوان: '.$pickupAt : '')
                     .($parcel->tracking_number ? ' - رقم التتبع: '.$parcel->tracking_number : '')
                     .($note ? ' — '.$note : ''),
                 route('customer.orders.show', $parcel->order_id));

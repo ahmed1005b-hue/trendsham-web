@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\EmployeeWorkload;
 use App\Shipping\ShippingQuote;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,6 +27,9 @@ class Shipment extends Model
 
     /** طرود انتهت دون تسليم: لا تدخل في حساب حالة الطلب */
     public const CLOSED = ['cancelled', 'returned'];
+
+    /** «تم الشحن» لطرد يستلمه الزبون من محل المتجر */
+    public const PICKUP_READY = 'جاهز للاستلام من المحل';
 
     protected $fillable = [
         'order_id',
@@ -86,6 +91,60 @@ class Shipment extends Model
         return $query->whereNotIn('status', self::CLOSED);
     }
 
+    /**
+     * طرود لم تُشحن بعد مضي مهلتها: ثلاثة أيام، أو مدة التجهيز التي كتبها المتجر إن كانت أطول.
+     * (للفريق وتنبيه البائع وقائمته — نفس التعريف في كل مكان)
+     */
+    public function scopeLate(Builder $query): Builder
+    {
+        return $query->whereIn('shipments.status', ['pending', 'processing'])
+            ->whereHas('order', fn (Builder $order) => $order->whereRaw(
+                'orders.created_at <= DATE_SUB(?, INTERVAL GREATEST(?, COALESCE((SELECT store_shipping_settings.prep_days FROM store_shipping_settings WHERE store_shipping_settings.seller_profile_id = shipments.seller_profile_id), 0)) DAY)',
+                [now()->toDateTimeString(), EmployeeWorkload::LATE_AFTER_DAYS],
+            ));
+    }
+
+    /** بعد كم يوم من الطلب يُعدّ طرد المتجر متأخراً. */
+    public static function lateAfterDays(?int $prepDays): int
+    {
+        return max(EmployeeWorkload::LATE_AFTER_DAYS, (int) $prepDays);
+    }
+
+    /**
+     * موعد الوصول المتوقع للزبون (أو جاهزية الاستلام من المحل)، من تاريخ الطلب ومدة تجهيز المتجر.
+     * للطرد المفتوح الذي لم يُسلَّم بعد فقط.
+     *
+     * @return array{from: Carbon, to: Carbon}|null
+     */
+    public function expectedWindow(): ?array
+    {
+        if (! $this->isOpen() || $this->status === 'delivered' || ! $this->order?->created_at) {
+            return null;
+        }
+        [$min, $max] = ShippingQuote::etaDays((string) $this->delivery_mode, $this->seller?->shippingSetting);
+        $placed = $this->order->created_at->copy()->startOfDay();
+
+        return ['from' => $placed->copy()->addDays($min), 'to' => $placed->copy()->addDays($max)];
+    }
+
+    /** نص موعد الوصول للعرض: «متوقع بين 2 و4 ديسمبر» أو «متوقع جاهزاً للاستلام 2 ديسمبر». */
+    public function expectedLabel(): ?string
+    {
+        $window = $this->expectedWindow();
+        if (! $window) {
+            return null;
+        }
+        $from = $window['from']->translatedFormat('j F');
+        $to = $window['to']->translatedFormat('j F');
+        if ($this->delivery_mode === 'pickup') {
+            return __('جاهز للاستلام المتوقع: :date', ['date' => $to]);
+        }
+
+        return $from === $to
+            ? __('الوصول المتوقع: :date', ['date' => $to])
+            : __('الوصول المتوقع: بين :from و:to', ['from' => $from, 'to' => $to]);
+    }
+
     public function isOpen(): bool
     {
         return ! in_array($this->status, self::CLOSED, true);
@@ -93,7 +152,17 @@ class Shipment extends Model
 
     public function statusLabel(): string
     {
-        return self::STATUS_LABELS[$this->status] ?? $this->status;
+        return self::labelFor((string) $this->status, $this->delivery_mode);
+    }
+
+    /** اسم الحالة لطريقة التوصيل: الاستلام من المحل لا «يُشحن» بل يصبح جاهزاً للاستلام. */
+    public static function labelFor(string $status, ?string $mode): string
+    {
+        if ($mode === 'pickup' && in_array($status, ['shipped', 'in_transit'], true)) {
+            return self::PICKUP_READY;
+        }
+
+        return self::STATUS_LABELS[$status] ?? $status;
     }
 
     /** المتجر نفسه يسلّم هذا الطرد (توصيل خاص أو استلام من محله)، لا شركة الشحن. */

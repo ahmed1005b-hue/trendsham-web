@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\SellerProfile;
 use App\Models\Shipment;
 use App\Shipping\ParcelService;
+use App\Shipping\ShippingDebt;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -25,6 +26,10 @@ class SellerOrderService
     public const PLATFORM_DELIVERS = 'طرد شركة الشحن يسجّل تسليمه فريق المنصة بعد تأكيد المندوب.';
 
     public const REASON_REQUIRED = 'اكتب سبب الإلغاء حتى يعرفه الزبون.';
+
+    public const REFUSAL_BY_PLATFORM = 'رفض استلام طرد شركة الشحن يسجّله فريق المنصة.';
+
+    public const REFUSAL_NOT_SHIPPED = 'يُسجَّل الرفض لطرد خرج للزبون أو صار جاهزاً للاستلام فقط.';
 
     private const RANK = ParcelService::RANK;
 
@@ -107,6 +112,40 @@ class SellerOrderService
         }, $to === 'cancelled' ? __('السبب: :reason', ['reason' => $reason]) : null);
 
         return $order->refresh();
+    }
+
+    /** هل يسجّل البائع على طرده «رفض الزبون الاستلام» أو «لم يحضر»؟ لطرد يوصله هو وخرج للزبون. */
+    public function canRecordRefusal(Shipment $parcel): bool
+    {
+        return $parcel->isSellerDelivered() && ! $parcel->refused_at
+            && in_array($parcel->status, ['shipped', 'in_transit'], true);
+    }
+
+    /**
+     * الزبون رفض استلام طرد وصّله المتجر بنفسه، أو لم يحضر لاستلامه من المحل.
+     * نفس أثر تسجيل الفريق: يُلغى الطرد وتعود كمياته، ودين شحن ومنع دفع عند الاستلام شهراً.
+     *
+     * @return int أجرة الشحن التي صارت ديناً على الزبون
+     *
+     * @throws \DomainException
+     */
+    public function recordRefusal(SellerProfile $vendor, Order $order): int
+    {
+        abort_unless($this->owns($vendor, $order), 403);
+        $parcel = $this->parcelFor($vendor, $order);
+        if (! $this->canRecordRefusal($parcel)) {
+            throw new \DomainException(__($parcel->isSellerDelivered() ? self::REFUSAL_NOT_SHIPPED : self::REFUSAL_BY_PLATFORM));
+        }
+
+        return app(ShippingDebt::class)->recordRefusal($parcel);
+    }
+
+    /** رسالة نجاح تسجيل الرفض للبائع. */
+    public static function refusalMessage(Shipment $parcel): string
+    {
+        return $parcel->delivery_mode === 'pickup'
+            ? __('سُجّل أن الزبون لم يحضر لاستلام طردك، فأُلغي وعادت كمياته إلى مخزونك.')
+            : __('سُجّل رفض الزبون استلام طردك، فأُلغي وعادت كمياته إلى مخزونك، وأُضيفت أجرة توصيله لمحفظتك.');
     }
 
     /**
