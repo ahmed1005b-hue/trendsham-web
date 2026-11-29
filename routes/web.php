@@ -318,6 +318,8 @@ Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('a
     Route::put('/orders/{order}/shipments/{shipment}', [AdminShipmentController::class, 'update'])->name('shipments.update');
     Route::post('/orders/{order}/payment/mark-paid', [AdminPaymentController::class, 'markPaid'])->name('payments.markPaid');
     Route::post('/orders/{order}/payment/mark-failed', [AdminPaymentController::class, 'markFailed'])->name('payments.markFailed');
+    Route::get('/payments/refunds', [AdminPaymentController::class, 'refunds'])->name('payments.refunds');
+    Route::post('/payments/{payment}/refunded', [AdminPaymentController::class, 'refunded'])->name('payments.refunded');
 
     Route::get('/stories', [AdminStoryController::class, 'index'])->name('stories.index');
     Route::post('/stories', [AdminStoryController::class, 'store'])->name('stories.store');

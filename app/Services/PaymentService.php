@@ -119,9 +119,10 @@ class PaymentService
         $notifyPaid = null;
         $duplicate = null;
         $paidAfterCancel = null;
+        $mismatch = null;
         $releasedToSellers = null;
 
-        DB::transaction(function () use ($reference, $e, &$notifyPaid, &$duplicate, &$paidAfterCancel, &$releasedToSellers) {
+        DB::transaction(function () use ($reference, $e, &$notifyPaid, &$duplicate, &$paidAfterCancel, &$mismatch, &$releasedToSellers) {
             $p = Payment::where('reference', $reference)->lockForUpdate()->first();
 
             if (! $p || in_array($p->status, ['paid', 'duplicate', 'refunded'], true) || $e->status === 'pending') {
@@ -166,13 +167,18 @@ class PaymentService
                 $expected = (float) $this->orderAmount($order);
                 $incoming = $e->amount !== null ? (float) $e->amount : $expected;
                 if (abs($incoming - $expected) > 0.001) {
+                    // البنك قبض مبلغاً غير ثمن الطلب: لا يُعدّ الطلب مدفوعاً، لكن المال خرج من الزبون،
+                    // فتُسجَّل «تحتاج استرجاعاً» (duplicate) بالمبلغ المقبوض فعلاً وتظهر في قائمة المدير
                     Log::warning('Payment amount mismatch', ['reference' => $reference, 'expected' => $expected, 'incoming' => $incoming]);
                     $p->update([
-                        'status' => 'failed',
+                        'status' => 'duplicate',
+                        'amount' => $incoming,
+                        'paid_at' => now(),
                         'payload' => $e->raw,
                         'transaction_ref' => $e->txnId ?: $p->transaction_ref,
                         'gateway_txn_id' => $e->txnId ?: $p->gateway_txn_id,
                     ]);
+                    $mismatch = $p;
 
                     return;
                 }
@@ -238,8 +244,13 @@ class PaymentService
                 'payment_duplicate',
                 'دفعة لطلب ملغى تحتاج استرجاعاً',
                 "الطلب #{$paidAfterCancel->order?->order_number} أُلغي قبل وصول تأكيد البنك — رقم العملية: {$paidAfterCancel->gateway_txn_id}",
-                route('admin.orders.show', $paidAfterCancel->order_id)
+                route('admin.payments.refunds')
             ));
+        }
+
+        if ($mismatch) {
+            $this->alertAdmins('دفعة بمبلغ مختلف تحتاج استرجاعاً',
+                "قبض البنك مبلغاً غير ثمن الطلب #{$mismatch->order?->order_number} — رقم العملية: {$mismatch->gateway_txn_id}", $mismatch);
         }
 
         if ($duplicate) {
@@ -251,9 +262,17 @@ class PaymentService
                 'payment_duplicate',
                 'دفعة مكررة تحتاج استرجاعاً',
                 "الطلب #{$duplicate->order?->order_number} دُفع مرتين — رقم العملية الثانية: {$duplicate->gateway_txn_id}",
-                route('admin.orders.show', $duplicate->order_id)
+                route('admin.payments.refunds')
             ));
         }
+    }
+
+    /** تنبيه المديرين بدفعة تحتاج استرجاعاً (تظهر أيضاً في قائمة «دفعات تحتاج استرجاعاً»). */
+    private function alertAdmins(string $title, string $body, Payment $payment): void
+    {
+        User::where('role', 'admin')->pluck('id')->each(fn ($adminId) => AppNotification::send(
+            $adminId, 'payment_duplicate', $title, $body, route('admin.payments.refunds')
+        ));
     }
 
     // ------------------------------------------------------------------ البطاقات المحفوظة

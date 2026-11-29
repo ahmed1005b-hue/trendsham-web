@@ -58,6 +58,7 @@
             ['title' => __('المالية'), 'icon' => 'bi-cash-stack', 'items' => [
                 ['route' => 'admin.accounting.dashboard', 'icon' => 'bi-journal-text', 'label' => __('المحاسبة')],
                 ['route' => 'admin.withdrawals.index', 'icon' => 'bi-wallet2', 'label' => __('طلبات السحب'), 'badge' => $pendingWithdrawalsCount ?? 0, 'badge_class' => 'bg-warning text-dark'],
+                ['route' => 'admin.payments.refunds', 'icon' => 'bi-arrow-counterclockwise', 'label' => __('دفعات تحتاج استرجاعاً'), 'badge' => $paymentsToRefundCount ?? 0, 'badge_class' => 'bg-danger'],
                 ['route' => 'admin.loyalty.index', 'icon' => 'bi-gem', 'label' => __('نقاط الولاء')],
                 ['route' => 'admin.gift-cards.index', 'icon' => 'bi-credit-card-2-front', 'label' => __('بطاقات الهدايا')],
             ]],

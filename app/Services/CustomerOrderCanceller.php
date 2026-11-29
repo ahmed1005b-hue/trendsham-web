@@ -29,12 +29,13 @@ class CustomerOrderCanceller
                 return false;
             }
 
+            // دفعة منتظرة ألغاها الزبون بنفسه تُسجَّل «فاشلة» (الإلغاء العام يجعلها «ملغاة»)
+            $pending = Payment::where('order_id', $order->id)->where('status', 'pending')->pluck('id');
+
             // يرجع كمية المنتج واللون/المقاس للمخزون ويعكس الكوبون (Order::settleForStatusChange)
             $order->changeStatus('cancelled');
 
-            if ($order->payment && $order->payment->status === 'pending') {
-                $order->payment->update(['status' => 'failed']);
-            }
+            Payment::whereIn('id', $pending)->update(['status' => 'failed']);
 
             return true;
         });

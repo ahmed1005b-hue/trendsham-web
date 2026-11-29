@@ -29,6 +29,7 @@ class StaffActivity extends Model
         'order.parcel_status' => 'غيّر حالة طرد «:store» في الطلب :order إلى «:state»',
         'order.parcel_cancel' => 'ألغى طرد «:store» في الطلب :order — السبب: :reason',
         'payment.paid' => 'أكّد دفع الطلب :order يدوياً',
+        'payment.refunded' => 'ردّ :amount ل.س للزبون عن دفعة زائدة في الطلب :order (:method)',
         'payment.failed' => 'علّم دفع الطلب :order كفاشل',
         'order.refused' => 'سجّل رفض استلام طرد في الطلب :order',
         'product.update' => 'عدّل بيانات المنتج «:name»',

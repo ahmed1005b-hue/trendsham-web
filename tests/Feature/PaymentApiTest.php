@@ -5,8 +5,6 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
-use App\Payments\Contracts\WebhookEvent;
-use App\Services\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -84,7 +82,8 @@ class PaymentApiTest extends TestCase
         $this->postJson('/api/v1/payments/webhook/bank', ['reference' => $p->reference, 'status' => 'paid', 'amount' => $order->total], ['X-Signature' => 'bad'])
             ->assertUnauthorized();
 
-        $p->refresh(); $order->refresh();
+        $p->refresh();
+        $order->refresh();
         $this->assertSame('pending', $p->status);
         $this->assertSame('unpaid', $order->payment_status);
     }
@@ -103,7 +102,8 @@ class PaymentApiTest extends TestCase
             'CONTENT_TYPE' => 'application/json',
         ], $body)->assertOk();
 
-        $p->refresh(); $order->refresh();
+        $p->refresh();
+        $order->refresh();
         $this->assertSame('paid', $p->status);
         $this->assertSame('paid', $order->payment_status);
     }
@@ -122,7 +122,7 @@ class PaymentApiTest extends TestCase
         $this->assertSame('TX1', $p->gateway_txn_id);
     }
 
-    public function test_webhook_amount_mismatch_fails_payment_and_does_not_pay_order(): void
+    public function test_webhook_amount_mismatch_does_not_pay_order_and_waits_for_a_refund(): void
     {
         config(['payment.driver' => 'bank', 'payment.bank.webhook_secret' => 'secret123']);
         $user = User::factory()->create(['role' => 'customer']);
@@ -132,8 +132,10 @@ class PaymentApiTest extends TestCase
         $sig = hash_hmac('sha256', $body, 'secret123');
 
         $this->call('POST', '/api/v1/payments/webhook/bank', [], [], [], ['HTTP_X_SIGNATURE' => $sig, 'CONTENT_TYPE' => 'application/json'], $body)->assertOk();
-        $p->refresh(); $order->refresh();
-        $this->assertSame('failed', $p->status);
+        $p->refresh();
+        $order->refresh();
+        // المال خرج من الزبون: لا يُدفع الطلب، والدفعة تنتظر ردّها في قائمة المدير
+        $this->assertSame('duplicate', $p->status);
         $this->assertNotSame('paid', $order->payment_status);
     }
 
@@ -144,6 +146,6 @@ class PaymentApiTest extends TestCase
         $order = $this->makeOrder($owner);
 
         $this->actingAs($other, 'sanctum')->getJson("/api/v1/orders/{$order->id}/payment-status")->assertForbidden();
-        $this->actingAs($owner, 'sanctum')->getJson("/api/v1/orders/{$order->id}/payment-status")->assertOk()->assertJsonStructure(['status','paid']);
+        $this->actingAs($owner, 'sanctum')->getJson("/api/v1/orders/{$order->id}/payment-status")->assertOk()->assertJsonStructure(['status', 'paid']);
     }
 }

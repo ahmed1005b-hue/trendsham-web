@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\SellerIdentityReview;
 use App\Models\SellerProfile;
@@ -72,6 +73,7 @@ class DashboardController extends Controller
             'totalSales' => Order::whereIn('status', ['paid', 'processing', 'shipped', 'delivered'])->sum('total'),
             'totalCommission' => OrderItem::whereNotNull('commission_settled_at')->sum('commission_amount'),
             'pendingWithdrawalsCount' => WithdrawalRequest::where('status', 'pending')->count(),
+            'paymentsToRefundCount' => Payment::where('status', 'duplicate')->count(),
             'pendingWithdrawalsAmount' => WithdrawalRequest::where('status', 'pending')->sum('amount'),
             'returnsNeedingActionCount' => ReturnRequest::whereIn('status', ['escalated', 'received'])->count(),
             'openSupportTickets' => StaffConversation::where('status', 'open')->count(),

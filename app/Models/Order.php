@@ -220,6 +220,10 @@ class Order extends Model
             app(ReferralService::class)->reverseForCancelledOrder($this);
             app(GiftCardService::class)->refundForOrder($this); // رصيد الهدايا يعود لصاحبه
             app(ShippingDebt::class)->restoreForCancelledOrder($this); // دين شحن سابق حُمّل على الطلب يعود على الزبون
+
+            // دفعة لم تكتمل لا تبقى «قيد الانتظار» على طلب ملغى (ولا يظهر للمدير زر تأكيدها).
+            // إن أكّدها البنك لاحقاً تُسجَّل «تحتاج استرجاعاً» (PaymentService::apply).
+            $this->payments()->where('status', 'pending')->update(['status' => 'cancelled']);
         }
     }
 

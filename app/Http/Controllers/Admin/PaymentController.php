@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Payments\Contracts\WebhookEvent;
+use App\Services\OrderRefundCanceller;
+use App\Services\PaymentRefunds;
 use App\Services\PaymentService;
 use App\Services\StaffActivityLog;
 use Illuminate\Http\Request;
@@ -12,6 +15,33 @@ use Illuminate\Support\Str;
 
 class PaymentController extends Controller
 {
+    public const CANCELLED_ORDER = 'لا يُؤكَّد دفع طلب ملغى.';
+
+    /** دفعات قبضها البنك ويجب ردّها للزبون (مكررة، بعد الإلغاء، أو بمبلغ مختلف). */
+    public function refunds(PaymentRefunds $refunds)
+    {
+        return view('admin.payments.refunds', [
+            'payments' => $refunds->pending()->paginate(30),
+            'methods' => OrderRefundCanceller::METHODS,
+        ]);
+    }
+
+    public function refunded(Request $request, Payment $payment, PaymentRefunds $refunds)
+    {
+        $validated = $request->validate([
+            'method' => ['required', 'string'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            $refunds->markRefunded($request->user(), $payment, $validated['method'], $validated['note'] ?? null);
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', __('سُجّل رد المبلغ وأُبلغ الزبون.'));
+    }
+
     /**
      * تأكيد استلام الدفع يدوياً (تحويل بنكي، دفع عند الاستلام تم تحصيله...).
      * يستخدم PaymentService::apply (idempotent) لتوحيد منطق التأكيد مع webhook البنكي.
@@ -22,6 +52,7 @@ class PaymentController extends Controller
             'transaction_ref' => ['nullable', 'string', 'max:255'],
         ]);
 
+        abort_if($order->status === 'cancelled', 409, __(self::CANCELLED_ORDER));
         $p = $order->payments()->latest()->first() ?? $order->payment;
         abort_unless($p && $p->status === 'pending', 409, 'تمت معالجة الدفع مسبقاً.');
 

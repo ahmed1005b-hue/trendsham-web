@@ -48,7 +48,7 @@ class WebAdminPagesTranslatedTest extends TestCase
             'loyalty.index', 'gift-cards.index', 'orders.index', 'products.index', 'push-broadcasts.index', 'reports.index',
             'seller-coupons.index', 'sellers.index', 'settings.edit', 'shippingCompanies.index',
             'showcase-slots.index', 'showcase-slots.create', 'showcases.index', 'stories.index',
-            'support.index', 'withdrawals.index',
+            'support.index', 'withdrawals.index', 'payments.refunds',
         ];
         $pages = [];
         foreach ($names as $name) {

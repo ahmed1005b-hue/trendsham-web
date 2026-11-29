@@ -156,11 +156,24 @@ class ParcelService
                 'طرد '.($parcel->seller?->store_name ?? 'المتجر').': '.$parcel->statusLabel()
                     .($pickupAt ? ' - العنوان: '.$pickupAt : '')
                     .($parcel->tracking_number ? ' - رقم التتبع: '.$parcel->tracking_number : '')
-                    .($note ? ' — '.$note : ''),
+                    .($note ? ' — '.$note : '')
+                    .$this->refundNote($parcel, $to),
                 route('customer.orders.show', $parcel->order_id));
         }
 
         return $parcel;
+    }
+
+    /** طرد أُلغي من طلب مدفوع: يعرف الزبون أن ثمنه عاد لرصيده، لا أنه ضاع. */
+    private function refundNote(Shipment $parcel, string $to): string
+    {
+        if ($to !== 'cancelled' || (int) $parcel->refund_amount <= 0 || $parcel->order?->payment_status !== 'paid') {
+            return '';
+        }
+
+        return ' — '.__('أُعيد لك :amount ل.س إلى رصيد الهدايا، تستخدمه في طلبك القادم.', [
+            'amount' => number_format((int) $parcel->refund_amount / 100),
+        ]);
     }
 
     /**

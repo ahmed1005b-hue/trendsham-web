@@ -503,6 +503,8 @@ Route::prefix('v1')->group(function () {
         Route::put('/orders/{order}/shipments/{shipment}', [AdminShippingController::class, 'update']);
         Route::post('/orders/{order}/payment/mark-paid', [AdminPaymentController::class, 'markPaid']);
         Route::post('/orders/{order}/payment/mark-failed', [AdminPaymentController::class, 'markFailed']);
+        Route::get('/payments/refunds', [AdminPaymentController::class, 'refunds']);
+        Route::post('/payments/{payment}/refunded', [AdminPaymentController::class, 'refunded']);
 
         // عروض اليوم
         Route::get('/daily-deals', [AdminDailyDealController::class, 'index']);
