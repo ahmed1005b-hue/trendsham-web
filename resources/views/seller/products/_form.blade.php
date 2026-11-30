@@ -81,7 +81,7 @@
     </div>
     <div class="col-md-3">
         <label for="product-price" class="form-label">السعر (ل.س)</label>
-        <input id="product-price" type="number" step="0.01" name="price" autocomplete="off" class="form-control" value="{{ old('price', isset($product) ? $product->price / 100 : '') }}" required>
+        <input id="product-price" type="number" step="0.01" min="1" name="price" autocomplete="off" class="form-control" value="{{ old('price', isset($product) ? $product->price / 100 : '') }}" required>
         @error('price') <div class="text-danger small">{{ $message }}</div> @enderror
     </div>
     <div class="col-md-3">
@@ -99,6 +99,10 @@
 
     <div class="col-md-3">
         <label for="product-stock" class="form-label">الكمية بالمخزون</label>
+        @isset($product)
+            {{-- الكميات كما رآها البائع الآن: الحفظ يطبّق ما غيّره فقط (قد يُباع شيء أثناء فتح الصفحة) --}}
+            <input type="hidden" name="stock_snapshot" value="{{ old('stock_snapshot', json_encode(['product' => (int) $product->stock_quantity, 'variants' => (object) $product->variants->pluck('stock_quantity', 'id')->all()])) }}">
+        @endisset
         <input id="product-stock" type="number" name="stock_quantity" autocomplete="off" class="form-control" value="{{ old('stock_quantity', $product->stock_quantity ?? 0) }}" required>
         <div id="product-stock-hint" class="form-text" hidden>يُحسب تلقائياً من الألوان والمقاسات</div>
         @error('stock_quantity') <div class="text-danger small">{{ $message }}</div> @enderror

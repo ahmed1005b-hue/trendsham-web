@@ -27,9 +27,48 @@ class ProductVariantSync
         });
     }
 
+    /**
+     * الكميات كما رآها البائع حين فتح نموذج التعديل: {"product": 5, "variants": {"12": 3}}.
+     * بها يُطبَّق فقط ما غيّره البائع، فلا يرجّع حفظُ النموذج كميةً بيعت أثناء فتحه.
+     *
+     * @return array{product: ?int, variants: array<int, int>}
+     */
+    public static function snapshot(Request $request): array
+    {
+        $raw = json_decode((string) $request->input('stock_snapshot', ''), true);
+        if (! is_array($raw)) {
+            return ['product' => null, 'variants' => []];
+        }
+        $variants = [];
+        foreach ((array) ($raw['variants'] ?? []) as $id => $stock) {
+            if (is_numeric($id) && is_numeric($stock)) {
+                $variants[(int) $id] = max(0, (int) $stock);
+            }
+        }
+
+        return [
+            'product' => is_numeric($raw['product'] ?? null) ? max(0, (int) $raw['product']) : null,
+            'variants' => $variants,
+        ];
+    }
+
+    /**
+     * كمية المنتج من نموذج التعديل: يُطبَّق الفرق عمّا رآه البائع (تحت القفل)، لا الرقم كما هو.
+     * نموذج قديم بلا صورة للكميات: الفرق عن الكمية الحالية كما كان.
+     */
+    public function applyStockEdit(Product $product, int $submitted, ?int $seen, string $note): void
+    {
+        $change = $submitted - ($seen ?? (int) $product->stock_quantity);
+        if ($change !== 0) {
+            $product->adjustStock($change, 'adjustment', $note);
+        }
+        $product->refresh();
+    }
+
     private function apply(Request $request, Product $product, bool $replace): void
     {
         $rows = $this->rows($request, $product);
+        $seenStock = self::snapshot($request)['variants'];
 
         $keep = [];
         $usedSkus = [];
@@ -53,6 +92,11 @@ class ProductVariantSync
                 $taken = in_array(strtolower($row['sku']), $usedSkus, true)
                     || ProductVariant::where('sku', $row['sku'])->when($variant, fn ($q) => $q->whereKeyNot($variant->id))->exists();
                 $taken ? $row['sku'] = null : $usedSkus[] = strtolower($row['sku']);
+            }
+
+            // كمية لون/مقاس موجود: نضيف ما غيّره البائع إلى الكمية الحالية (قد يكون بيع منه أثناء فتح النموذج)
+            if ($variant && isset($seenStock[$variant->id])) {
+                $row['stock_quantity'] = max(0, (int) $variant->stock_quantity + $row['stock_quantity'] - $seenStock[$variant->id]);
             }
 
             $variant ? $variant->update($row) : $variant = $product->variants()->create($row);

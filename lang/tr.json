@@ -3921,5 +3921,9 @@
     "رابط التتبع (اختياري)": "Takip bağlantısı (isteğe bağlı)",
     "ضع {number} مكان رقم التتبع، فيظهر للزبون زر «تتبّع الشحنة».": "Takip numarasının yerine {number} yazın; müşteri «Kargoyu takip et» düğmesini görür.",
     "رابط التتبع يبدأ بـ https:// ويحتوي {number} مكان رقم التتبع.": "Takip bağlantısı https:// ile başlar ve takip numarası yerine {number} içerir.",
-    "تم حفظ رابط التتبع.": "Takip bağlantısı kaydedildi."
+    "تم حفظ رابط التتبع.": "Takip bağlantısı kaydedildi.",
+    "السعر قبل الخصم لا يزيد على ضعف السعر الحالي (خصم 50% على الأكثر).": "İndirim öncesi fiyat mevcut fiyatın iki katından fazla olamaz (en fazla %50 indirim).",
+    "أقل سعر للمنتج 1 ل.س.": "En düşük ürün fiyatı 1 SYP’dir.",
+    "السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي.": "İndirim öncesi fiyat mevcut fiyattan yüksek olmalıdır.",
+    "تم تحديث المنتج. تغيّر الاسم أو الوصف أو القسم أو الصور، فهو بانتظار موافقة الإدارة من جديد قبل ظهوره للزوار.": "Ürün güncellendi. Adı, açıklaması, kategorisi veya fotoğrafları değiştiği için ziyaretçilere görünmeden önce yeniden yönetici onayı bekliyor."
 }

@@ -9,6 +9,8 @@ use App\Services\ImageUploadService;
 use App\Services\ProductVariantSync;
 use App\Support\ProductOptions;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -40,7 +42,7 @@ class ProductController extends Controller
             'weight_grams' => Product::gramsFromKg($validated['weight_kg'] ?? null),
             'slug' => Str::slug($validated['name']).'-'.Str::random(6),
             'price' => (int) round($validated['price'] * 100),
-            'compare_at_price' => $validated['compare_at_price'] ? (int) round($validated['compare_at_price'] * 100) : null,
+            'compare_at_price' => ! empty($validated['compare_at_price']) ? (int) round($validated['compare_at_price'] * 100) : null,
         ]);
 
         if ($product->stock_quantity > 0) {
@@ -63,33 +65,31 @@ class ProductController extends Controller
         Gate::authorize('manage', $product);
 
         $validated = $this->validateProduct($request, $product->id);
+        $contentChanged = $product->contentDiffers($validated);
         $isBeingReactivated = $product->status !== 'active' && $validated['status'] === 'active';
-        $stockDiff = $validated['stock_quantity'] - $product->stock_quantity;
 
         $product->update([
-            ...$validated,
+            ...Arr::except($validated, ['stock_quantity']),
             'weight_grams' => array_key_exists('weight_kg', $validated) ? Product::gramsFromKg($validated['weight_kg']) : $product->weight_grams,
             'price' => (int) round($validated['price'] * 100),
-            'compare_at_price' => $validated['compare_at_price'] ? (int) round($validated['compare_at_price'] * 100) : null,
+            'compare_at_price' => ! empty($validated['compare_at_price']) ? (int) round($validated['compare_at_price'] * 100) : null,
         ]);
 
         if ($isBeingReactivated) {
             $product->update(['admin_approved_at' => null, 'rejection_note' => null]);
         }
 
-        if ($stockDiff !== 0) {
-            $product->inventoryMovements()->create([
-                'quantity_change' => $stockDiff,
-                'reason' => 'adjustment',
-                'quantity_after' => $product->stock_quantity,
-                'note' => 'تعديل يدوي عبر التطبيق',
-            ]);
-        }
+        // الكمية: ما غيّره البائع فقط، فلا يرجّع الحفظ كمية بيعت أثناء فتح الشاشة
+        app(ProductVariantSync::class)->applyStockEdit(
+            $product, (int) $validated['stock_quantity'], ProductVariantSync::snapshot($request)['product'], 'تعديل يدوي عبر التطبيق',
+        );
 
-        $this->storeImages($request, $product);
+        $newImages = $this->storeImages($request, $product);
         app(ProductVariantSync::class)->sync($request, $product, $request->boolean('replace_variants') || $request->has('variant_size') || $request->has('variant_color'));
+        $backToReview = $product->returnToReviewIf($contentChanged || $newImages > 0);
 
-        return new ProductResource($product->load('images', 'category', 'variants'));
+        return (new ProductResource($product->load('images', 'category', 'variants')))
+            ->additional(['message' => $backToReview ? __(Product::BACK_TO_REVIEW_MESSAGE) : null]);
     }
 
     public function destroy(Request $request, Product $product)
@@ -118,15 +118,20 @@ class ProductController extends Controller
             'set' => ['required_without:change', 'integer', 'min:0'],
         ]);
 
-        $oldQuantity = $product->stock_quantity;
+        // تحت قفل المنتج، كالشراء: بيع في نفس اللحظة لا يضيع من الحساب
+        $change = DB::transaction(function () use ($product, $validated): int {
+            $locked = Product::whereKey($product->id)->lockForUpdate()->first();
+            $change = isset($validated['set'])
+                ? max(0, (int) $validated['set']) - (int) $locked->stock_quantity
+                : (int) $validated['change'];
+            if ($change !== 0) {
+                $locked->adjustStock($change, $change > 0 ? 'restock' : 'adjustment',
+                    $change > 0 ? 'إدخال كمية سريع من التطبيق' : 'خصم كمية سريع من التطبيق');
+            }
 
-        if (isset($validated['set'])) {
-            $newQuantity = max(0, (int) $validated['set']);
-            $change = $newQuantity - $oldQuantity;
-        } else {
-            $change = (int) $validated['change'];
-            $newQuantity = max(0, $oldQuantity + $change);
-        }
+            return $change;
+        });
+        $product->refresh();
 
         if ($change === 0) {
             return response()->json([
@@ -136,16 +141,8 @@ class ProductController extends Controller
             ]);
         }
 
-        $product->update(['stock_quantity' => $newQuantity]);
-        $product->inventoryMovements()->create([
-            'quantity_change' => $change,
-            'reason' => $change > 0 ? 'restock' : 'adjustment',
-            'quantity_after' => $newQuantity,
-            'note' => $change > 0 ? 'إدخال كمية سريع من التطبيق' : 'خصم كمية سريع من التطبيق',
-        ]);
-
         return response()->json([
-            'stock_quantity' => $newQuantity,
+            'stock_quantity' => $product->stock_quantity,
             'is_low_stock' => $product->isLowStock(),
             'message' => $change > 0 ? 'تمت إضافة المخزون.' : 'تم خصم الكمية.',
         ]);
@@ -212,8 +209,7 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'sku' => ['required', 'string', 'max:100', 'unique:products,sku'.($ignoreProductId ? ",{$ignoreProductId}" : '')],
-            'price' => ['required', 'numeric', 'min:0'],
-            'compare_at_price' => ['nullable', 'numeric', 'min:0'],
+            ...Product::priceRules($request),
             'stock_quantity' => ['required', 'integer', 'min:0'],
             'low_stock_threshold' => ['nullable', 'integer', 'min:0'],
             'weight_kg' => ['nullable', 'numeric', 'min:0', 'max:1000'], // للشحن: طرد 10 كغ فأكثر أجرته أعلى
@@ -242,7 +238,7 @@ class ProductController extends Controller
             'variant_price_adjustment.*' => ['nullable', 'numeric', 'min:0'],
             'variant_stock_quantity' => ['nullable', 'array'],
             'variant_stock_quantity.*' => ['nullable', 'integer', 'min:0'],
-        ], ImageUploadService::validationMessages('images.*'));
+        ], [...ImageUploadService::validationMessages('images.*'), ...Product::priceMessages()]);
     }
 
     private function canonicalImageColor(string $color): string
@@ -252,7 +248,8 @@ class ProductController extends Controller
         return ProductOptions::isHex($color) ? ProductOptions::canonicalHex($color) : $color;
     }
 
-    private function storeImages(Request $request, Product $product): void
+    /** يحفظ صور النموذج ويُرجع عدد الصور الجديدة. */
+    private function storeImages(Request $request, Product $product): int
     {
         $colors = (array) $request->input('image_color', []);
         $colorNames = (array) $request->input('image_color_name', []);
@@ -265,7 +262,7 @@ class ProductController extends Controller
             }
         }
         if (! $request->hasFile('images')) {
-            return;
+            return 0;
         }
 
         $hasPrimary = $product->images()->where('is_primary', true)->exists();
@@ -288,5 +285,7 @@ class ProductController extends Controller
             ]);
             $savedCount++;
         }
+
+        return $savedCount;
     }
 }

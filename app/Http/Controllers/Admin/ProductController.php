@@ -47,10 +47,9 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'category_id' => ['required', 'exists:categories,id,deleted_at,NULL'],
-            'price' => ['required', 'numeric', 'min:0.01'],
-            'compare_at_price' => ['nullable', 'numeric', 'gt:price'],
+            ...Product::priceRules($request),
             'stock_quantity' => ['required', 'integer', 'min:0'],
-        ]);
+        ], Product::priceMessages());
 
         $product->update([
             'name' => $validated['name'],
@@ -60,8 +59,12 @@ class ProductController extends Controller
             'compare_at_price' => isset($validated['compare_at_price'])
                 ? (int) round($validated['compare_at_price'] * 100)
                 : null,
-            'stock_quantity' => $validated['stock_quantity'],
         ]);
+
+        // الكمية: ما غيّره الموظف فقط، فلا يرجّع الحفظ كمية بيعت أثناء فتح الصفحة
+        app(ProductVariantSync::class)->applyStockEdit(
+            $product, (int) $validated['stock_quantity'], ProductVariantSync::snapshot($request)['product'], 'تعديل من فريق المنصة',
+        );
 
         // منتج له ألوان/مقاسات: مخزونه = مجموعها (الكمية تُعدَّل لكل لون/مقاس من البائع)
         app(ProductVariantSync::class)->syncProductStock($product);

@@ -24,10 +24,11 @@
             @endforeach
         </select>
         <label for="f-price" class="form-label">السعر (ل.س)</label>
-        <input id="f-price" class="form-control mb-3" type="number" name="price" min="0.01" step="0.01" required value="{{ old('price', $product->price / 100) }}">
+        <input id="f-price" class="form-control mb-3" type="number" name="price" min="1" step="0.01" required value="{{ old('price', $product->price / 100) }}">
         <label for="f-compare_at_price" class="form-label">السعر قبل الخصم (اختياري)</label>
         <input id="f-compare_at_price" class="form-control mb-3" type="number" name="compare_at_price" min="0.01" step="0.01" value="{{ old('compare_at_price', $product->compare_at_price ? $product->compare_at_price / 100 : '') }}">
         <label for="f-stock_quantity" class="form-label">الكمية بالمخزون</label>
+        <input type="hidden" name="stock_snapshot" value="{{ old('stock_snapshot', json_encode(['product' => (int) $product->stock_quantity])) }}">
         <input id="f-stock_quantity" class="form-control mb-3" type="number" name="stock_quantity" min="0" required value="{{ old('stock_quantity', $product->stock_quantity) }}">
         <button class="btn btn-primary">حفظ التعديلات</button>
     </form>

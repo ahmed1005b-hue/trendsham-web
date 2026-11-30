@@ -3920,5 +3920,9 @@
     "رابط التتبع (اختياري)": "Tracking link (optional)",
     "ضع {number} مكان رقم التتبع، فيظهر للزبون زر «تتبّع الشحنة».": "Put {number} where the tracking number goes, and the customer gets a “Track shipment” button.",
     "رابط التتبع يبدأ بـ https:// ويحتوي {number} مكان رقم التتبع.": "The tracking link starts with https:// and contains {number} where the tracking number goes.",
-    "تم حفظ رابط التتبع.": "Tracking link saved."
+    "تم حفظ رابط التتبع.": "Tracking link saved.",
+    "السعر قبل الخصم لا يزيد على ضعف السعر الحالي (خصم 50% على الأكثر).": "The price before discount cannot be more than twice the current price (50% off at most).",
+    "أقل سعر للمنتج 1 ل.س.": "The lowest product price is 1 SYP.",
+    "السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي.": "The price before discount must be higher than the current price.",
+    "تم تحديث المنتج. تغيّر الاسم أو الوصف أو القسم أو الصور، فهو بانتظار موافقة الإدارة من جديد قبل ظهوره للزوار.": "Product updated. Its name, description, category or photos changed, so it awaits admin approval again before visitors see it."
 }

@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use App\Models\Concerns\FreesUniqueValuesWhenTrashed;
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Http\Request;
 
 class Product extends Model
 {
@@ -29,6 +31,62 @@ class Product extends Model
         'admin_approved_at',
         'rejection_note',
     ];
+
+    public const BACK_TO_REVIEW_MESSAGE = 'تم تحديث المنتج. تغيّر الاسم أو الوصف أو القسم أو الصور، فهو بانتظار موافقة الإدارة من جديد قبل ظهوره للزوار.';
+
+    /** أعلى «سعر قبل الخصم» = ضعف السعر الحالي (خصم 50% على الأكثر): لا خصومات وهمية. */
+    public const MAX_LIST_PRICE_MULTIPLIER = 2;
+
+    /**
+     * قواعد السعر للبائع والموظف: سعر 1 ل.س على الأقل، و«السعر قبل الخصم» أعلى منه ولا يتجاوز ضعفه.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public static function priceRules(Request $request): array
+    {
+        return [
+            'price' => ['required', 'numeric', 'min:1'],
+            'compare_at_price' => ['nullable', 'numeric', 'gt:price', function (string $attribute, mixed $value, Closure $fail) use ($request): void {
+                $price = (float) $request->input('price');
+                if ($price > 0 && (float) $value > $price * self::MAX_LIST_PRICE_MULTIPLIER) {
+                    $fail(__('السعر قبل الخصم لا يزيد على ضعف السعر الحالي (خصم 50% على الأكثر).'));
+                }
+            }],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function priceMessages(): array
+    {
+        return [
+            'price.min' => __('أقل سعر للمنتج 1 ل.س.'),
+            'compare_at_price.gt' => __('السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي.'),
+        ];
+    }
+
+    /** هل يغيّر هذا التعديل ما راجعته الإدارة: الاسم أو الوصف أو القسم. */
+    public function contentDiffers(array $input): bool
+    {
+        $normalize = fn (mixed $text): string => trim(str_replace("\r\n", "\n", (string) $text));
+
+        return $normalize($input['name'] ?? '') !== $normalize($this->name)
+            || $normalize($input['description'] ?? '') !== $normalize($this->description)
+            || (int) ($input['category_id'] ?? 0) !== (int) $this->category_id;
+    }
+
+    /**
+     * منتج ظاهر غيّر البائع اسمه أو وصفه أو قسمه أو أضاف له صوراً: يعود لمراجعة الإدارة قبل أن يظهر من جديد.
+     * السعر والكمية والألوان والمقاسات لا تحتاج مراجعة.
+     */
+    public function returnToReviewIf(bool $contentChanged): bool
+    {
+        if (! $contentChanged || $this->status !== 'active' || $this->admin_approved_at === null) {
+            return false;
+        }
+        $this->update(['admin_approved_at' => null]);
+
+        return true;
+    }
 
     /** الوزن كما يكتبه البائع (كغ) إلى غرامات؛ الفارغ يبقى بلا وزن. */
     public static function gramsFromKg(mixed $kg): ?int
