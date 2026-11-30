@@ -3914,5 +3914,11 @@
     "لديك طلب إرجاع لم يكتمل بعد. انتظر حتى يُسترد مالك ثم احذف حسابك.": "You have a return that is not finished yet. Wait until your money is refunded, then delete your account.",
     "لك مبلغ دفعته ونعمل على إرجاعه لك. انتظر حتى يصلك ثم احذف حسابك.": "We are returning an amount you paid. Wait until you receive it, then delete your account.",
     "في رصيدك :amount ل.س. حذف الحساب يُضيع هذا المبلغ نهائياً. استخدمه في طلب قبل الحذف، أو أكّد أنك تتنازل عنه.": "You have :amount SYP in your balance. Deleting the account loses it for good. Use it in an order first, or confirm you give it up.",
-    "أتنازل عن رصيدي وأريد حذف الحساب": "I give up my balance and want to delete the account"
+    "أتنازل عن رصيدي وأريد حذف الحساب": "I give up my balance and want to delete the account",
+    "تتبّع الشحنة": "Track shipment",
+    "رابط التتبع": "Tracking link",
+    "رابط التتبع (اختياري)": "Tracking link (optional)",
+    "ضع {number} مكان رقم التتبع، فيظهر للزبون زر «تتبّع الشحنة».": "Put {number} where the tracking number goes, and the customer gets a “Track shipment” button.",
+    "رابط التتبع يبدأ بـ https:// ويحتوي {number} مكان رقم التتبع.": "The tracking link starts with https:// and contains {number} where the tracking number goes.",
+    "تم حفظ رابط التتبع.": "Tracking link saved."
 }

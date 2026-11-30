@@ -3915,5 +3915,11 @@
     "لديك طلب إرجاع لم يكتمل بعد. انتظر حتى يُسترد مالك ثم احذف حسابك.": "Henüz tamamlanmamış bir iadeniz var. Paranız iade edilene kadar bekleyin, sonra hesabınızı silin.",
     "لك مبلغ دفعته ونعمل على إرجاعه لك. انتظر حتى يصلك ثم احذف حسابك.": "Ödediğiniz bir tutarı size iade ediyoruz. Size ulaşana kadar bekleyin, sonra hesabınızı silin.",
     "في رصيدك :amount ل.س. حذف الحساب يُضيع هذا المبلغ نهائياً. استخدمه في طلب قبل الحذف، أو أكّد أنك تتنازل عنه.": "Bakiyenizde :amount SYP var. Hesabı silmek bu tutarı kalıcı olarak kaybettirir. Önce bir siparişte kullanın veya vazgeçtiğinizi onaylayın.",
-    "أتنازل عن رصيدي وأريد حذف الحساب": "Bakiyemden vazgeçiyorum ve hesabı silmek istiyorum"
+    "أتنازل عن رصيدي وأريد حذف الحساب": "Bakiyemden vazgeçiyorum ve hesabı silmek istiyorum",
+    "تتبّع الشحنة": "Kargoyu takip et",
+    "رابط التتبع": "Takip bağlantısı",
+    "رابط التتبع (اختياري)": "Takip bağlantısı (isteğe bağlı)",
+    "ضع {number} مكان رقم التتبع، فيظهر للزبون زر «تتبّع الشحنة».": "Takip numarasının yerine {number} yazın; müşteri «Kargoyu takip et» düğmesini görür.",
+    "رابط التتبع يبدأ بـ https:// ويحتوي {number} مكان رقم التتبع.": "Takip bağlantısı https:// ile başlar ve takip numarası yerine {number} içerir.",
+    "تم حفظ رابط التتبع.": "Takip bağlantısı kaydedildi."
 }

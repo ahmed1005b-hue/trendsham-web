@@ -145,6 +145,16 @@ class Shipment extends Model
             : __('الوصول المتوقع: بين :from و:to', ['from' => $from, 'to' => $to]);
     }
 
+    /** رابط تتبع الطرد عند شركة الشحن (للطرد الذي تشحنه الشركة فقط). */
+    public function trackingUrl(): ?string
+    {
+        if ($this->isSellerDelivered()) {
+            return null;
+        }
+
+        return $this->shippingCompany?->trackingUrlFor($this->tracking_number);
+    }
+
     public function isOpen(): bool
     {
         return ! in_array($this->status, self::CLOSED, true);

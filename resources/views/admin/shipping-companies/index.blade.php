@@ -14,6 +14,9 @@
     @if (session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
+    @if ($errors->any())
+        <div class="alert alert-danger">{{ $errors->first() }}</div>
+    @endif
 
     <div class="row g-4">
         <div class="col-md-4">
@@ -26,9 +29,15 @@
                             <label for="f-name" class="form-label small">اسم الشركة</label>
                             <input id="f-name" type="text" name="name" class="form-control" required>
                         </div>
-                        <div class="mb-3">
+                        <div class="mb-2">
                             <label for="f-phone" class="form-label small">رقم الهاتف (اختياري)</label>
                             <input id="f-phone" type="text" name="phone" class="form-control">
+                        </div>
+                        <div class="mb-3">
+                            <label for="f-tracking" class="form-label small">رابط التتبع (اختياري)</label>
+                            <input id="f-tracking" type="url" name="tracking_url" class="form-control" dir="ltr"
+                                   value="{{ old('tracking_url') }}" placeholder="https://example.com/track?n={number}">
+                            <div class="form-text">ضع {number} مكان رقم التتبع، فيظهر للزبون زر «تتبّع الشحنة».</div>
                         </div>
                         <button class="btn btn-primary btn-sm w-100">إضافة</button>
                     </form>
@@ -40,12 +49,20 @@
             <div class="card">
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
-                        <thead><tr><th>الاسم</th><th>الهاتف</th><th>مفعّلة</th><th></th></tr></thead>
+                        <thead><tr><th>الاسم</th><th>الهاتف</th><th>رابط التتبع</th><th>مفعّلة</th><th></th></tr></thead>
                         <tbody>
                             @forelse ($companies as $company)
                                 <tr>
                                     <td class="fw-bold">{{ $company->name }}</td>
                                     <td>{{ $company->phone ?? '-' }}</td>
+                                    <td style="min-width: 260px">
+                                        <form action="{{ route('admin.shippingCompanies.tracking', $company) }}" method="POST" class="d-flex gap-1">
+                                            @csrf @method('PUT')
+                                            <input type="url" name="tracking_url" class="form-control form-control-sm" dir="ltr"
+                                                   value="{{ $company->tracking_url }}" placeholder="https://…{number}" aria-label="رابط التتبع">
+                                            <button class="btn btn-sm btn-outline-primary">حفظ</button>
+                                        </form>
+                                    </td>
                                     <td>
                                         <form action="{{ route('admin.shippingCompanies.toggle', $company) }}" method="POST">
                                             @csrf
@@ -62,7 +79,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4" class="text-center text-muted py-4">لا يوجد شركات شحن مضافة بعد.</td></tr>
+                                <tr><td colspan="5" class="text-center text-muted py-4">لا يوجد شركات شحن مضافة بعد.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

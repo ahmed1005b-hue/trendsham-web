@@ -310,6 +310,7 @@ Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('a
     Route::get('/shipping-companies', [AdminShippingCompanyController::class, 'index'])->name('shippingCompanies.index');
     Route::post('/shipping-companies', [AdminShippingCompanyController::class, 'store'])->name('shippingCompanies.store');
     Route::post('/shipping-companies/{shippingCompany}/toggle', [AdminShippingCompanyController::class, 'toggle'])->name('shippingCompanies.toggle');
+    Route::put('/shipping-companies/{shippingCompany}/tracking', [AdminShippingCompanyController::class, 'updateTracking'])->name('shippingCompanies.tracking');
     Route::delete('/shipping-companies/{shippingCompany}', [AdminShippingCompanyController::class, 'destroy'])->name('shippingCompanies.destroy');
 
     Route::get('/trash', [AdminTrashController::class, 'index'])->name('trash.index');

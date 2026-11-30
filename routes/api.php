@@ -499,6 +499,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/shipping-companies', [AdminShippingController::class, 'companies']);
         Route::post('/shipping-companies', [AdminShippingController::class, 'storeCompany']);
         Route::post('/shipping-companies/{shippingCompany}/toggle', [AdminShippingController::class, 'toggleCompany']);
+        Route::put('/shipping-companies/{shippingCompany}/tracking', [AdminShippingController::class, 'updateCompanyTracking']);
         Route::delete('/shipping-companies/{shippingCompany}', [AdminShippingController::class, 'destroyCompany']);
         Route::put('/orders/{order}/shipments/{shipment}', [AdminShippingController::class, 'update']);
         Route::post('/orders/{order}/payment/mark-paid', [AdminPaymentController::class, 'markPaid']);

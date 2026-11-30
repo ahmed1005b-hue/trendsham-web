@@ -190,7 +190,12 @@
                                     <p class="small mb-1">شركة الشحن: {{ $shipment->shippingCompany->name }}</p>
                                 @endif
                                 @if ($shipment->tracking_number)
-                                    <p class="small mb-1">رقم التتبع: {{ $shipment->tracking_number }}</p>
+                                    <p class="small mb-1">رقم التتبع: <span dir="ltr">{{ $shipment->tracking_number }}</span></p>
+                                @endif
+                                @if ($trackingUrl = $shipment->trackingUrl())
+                                    <a href="{{ $trackingUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary mb-1">
+                                        <i class="bi bi-truck"></i> {{ __('تتبّع الشحنة') }}
+                                    </a>
                                 @endif
                                 @if ($shipment->seller)
                                     <form action="{{ route('stores.message', $shipment->seller) }}" method="POST" class="mt-2">

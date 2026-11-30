@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Admin\ShipmentController as WebShipmentController;
+use App\Http\Controllers\Admin\ShippingCompanyController;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Models\Shipment;
@@ -26,9 +27,19 @@ class ShippingController extends WebShipmentController
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
-        ]);
+            'tracking_url' => ShippingCompany::trackingUrlRules(),
+        ], ShippingCompanyController::messages());
 
         return response()->json(['data' => $this->company(ShippingCompany::create($validated))], 201);
+    }
+
+    /** تعديل رابط تتبع الشركة (فارغ = بلا رابط). */
+    public function updateCompanyTracking(Request $request, ShippingCompany $shippingCompany)
+    {
+        $validated = $request->validate(['tracking_url' => ShippingCompany::trackingUrlRules()], ShippingCompanyController::messages());
+        $shippingCompany->update(['tracking_url' => $validated['tracking_url'] ?? null]);
+
+        return response()->json(['data' => $this->company($shippingCompany)]);
     }
 
     public function toggleCompany(ShippingCompany $shippingCompany)
@@ -62,6 +73,7 @@ class ShippingController extends WebShipmentController
             'id' => $c->id,
             'name' => $c->name,
             'phone' => $c->phone,
+            'tracking_url' => $c->tracking_url,
             'is_active' => (bool) $c->is_active,
         ];
     }

@@ -35,6 +35,8 @@ class ShipmentResource extends JsonResource
             'can_be_cancelled' => $this->status === 'pending',
             'tracking_number' => $this->tracking_number,
             'shipping_company' => $this->whenLoaded('shippingCompany', fn () => $this->shippingCompany?->name),
+            // صفحة تتبع الطرد عند الشركة (إن وضع المدير رابطاً للشركة)
+            'tracking_url' => $this->relationLoaded('shippingCompany') ? $this->trackingUrl() : null,
             'shipped_at' => $this->shipped_at,
             'delivered_at' => $this->delivered_at,
         ];
