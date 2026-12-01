@@ -45,7 +45,7 @@
         $store = $showcase->seller;
     @endphp
     <section class="container ts-home-section" aria-label="{{ __('إعلان ممول من :store', ['store' => $store->store_name]) }}">
-        <article class="ts-showcase" style="--sc-text: {{ $showcase->textHex() }}; background-image: {!! $layers !!};">
+        <article class="ts-showcase" data-showcase-id="{{ $showcase->id }}" style="--sc-text: {{ $showcase->textHex() }}; background-image: {!! $layers !!};">
             <div class="ts-showcase__head">
                 <a href="{{ route('stores.show', $store) }}" class="ts-showcase__store" aria-label="{{ __('زيارة متجر :store', ['store' => $store->store_name]) }}">
                     @if ($store->store_logo)
@@ -77,3 +77,43 @@
         </article>
     </section>
 @endforeach
+
+@once
+    {{-- نفس عدّاد التطبيق: ظهور الإعلان مرة لكل صفحة، وكل ضغطة على رابط داخله.
+         الإعلانات موزعة على الصفحة (أعلى/وسط/أسفل) فننتظر اكتمال الصفحة قبل مراقبتها. --}}
+    <script>
+        (() => {
+            const endpoint = @json(url('api/v1/showcases/track'));
+            const pending = [];
+            let timer = null;
+            const send = (events, keepalive) => fetch(endpoint, {
+                method: 'POST', keepalive,
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ events }),
+            }).catch(() => {});
+            const flush = () => { timer = null; if (pending.length) { send(pending.splice(0, 20), true); } };
+            const queue = (id, type) => { pending.push({ id, type }); if (!timer) { timer = setTimeout(flush, 1500); } };
+
+            const init = () => {
+                const cards = document.querySelectorAll('[data-showcase-id]');
+                if ('IntersectionObserver' in window) {
+                    const seen = new IntersectionObserver((entries) => entries.forEach((entry) => {
+                        if (entry.isIntersecting) {
+                            seen.unobserve(entry.target);
+                            queue(Number(entry.target.dataset.showcaseId), 'impression');
+                        }
+                    }), { threshold: 0.5 });
+                    cards.forEach((card) => seen.observe(card));
+                }
+                cards.forEach((card) => card.addEventListener('click', (event) => {
+                    if (event.target.closest('a')) {
+                        flush();
+                        send([{ id: Number(card.dataset.showcaseId), type: 'click' }], true);
+                    }
+                }));
+            };
+            document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init) : init();
+            window.addEventListener('pagehide', flush);
+        })();
+    </script>
+@endonce

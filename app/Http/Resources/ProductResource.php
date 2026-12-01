@@ -2,15 +2,58 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Product;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Pagination\AbstractCursorPaginator;
+use Illuminate\Pagination\AbstractPaginator;
+use Illuminate\Support\Collection;
 
 class ProductResource extends JsonResource
 {
+    public static function collection($resource)
+    {
+        self::preload($resource);
+
+        return parent::collection($resource);
+    }
+
+    /**
+     * يحمّل لكل منتجات القائمة معاً عرض اليوم وعدد التقييمات ومتوسطها،
+     * بدل ثلاثة استعلامات لكل منتج عند عرضه.
+     */
+    public static function preload(mixed $resource): void
+    {
+        $items = match (true) {
+            $resource instanceof AbstractPaginator, $resource instanceof AbstractCursorPaginator => $resource->getCollection(),
+            $resource instanceof Collection => $resource,
+            default => collect(),
+        };
+        $products = new EloquentCollection($items->filter(fn ($item) => $item instanceof Product)->values()->all());
+        if ($products->isEmpty()) {
+            return;
+        }
+
+        $products->loadMissing('activeDailyDeal');
+        $withoutCount = $products->reject(fn (Product $product) => array_key_exists('reviews_count', $product->getAttributes()));
+        if ($withoutCount->isNotEmpty()) {
+            $withoutCount->loadCount('reviews');
+        }
+        $withoutAverage = $products->reject(fn (Product $product) => array_key_exists('reviews_avg_rating', $product->getAttributes()));
+        if ($withoutAverage->isNotEmpty()) {
+            $withoutAverage->loadAvg('reviews', 'rating');
+        }
+    }
+
     public function toArray(Request $request): array
     {
-        $activeDeal = $this->whenLoaded('activeDailyDeal') ? $this->activeDailyDeal : null;
-        $effectiveMinor = $activeDeal ? (int) round($activeDeal->discounted_price) : (int) $this->price;
+        // منتج واحد لم يُحمَّل عرضه: نحمّله صراحة (القوائم تحمّله دفعة واحدة في preload)
+        if ($this->resource instanceof Product) {
+            $this->resource->loadMissing('activeDailyDeal');
+        }
+        $activeDeal = $this->resource instanceof Product ? $this->resource->activeDailyDeal : null;
+        $effectiveMinor = $activeDeal ? (int) $activeDeal->discounted_price : (int) $this->price;
 
         $data = [
             'id' => $this->id,
@@ -54,13 +97,6 @@ class ProductResource extends JsonResource
             'store_coupons' => $this->when(isset($this->store_coupons), fn () => $this->store_coupons),
             'created_at' => $this->created_at,
         ];
-
-        if ($this->relationLoaded('availableCoupons')) {
-            $data['available_coupons'] = $this->when(
-                $this->relationLoaded('availableCoupons'),
-                AvailableCouponResource::collection($this->availableCoupons)
-            );
-        }
 
         return $data;
     }

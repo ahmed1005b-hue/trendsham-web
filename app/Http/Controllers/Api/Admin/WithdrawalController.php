@@ -17,7 +17,7 @@ class WithdrawalController extends Controller
     {
         $status = $request->get('status', 'pending');
 
-        $requests = WithdrawalRequest::with('vendor.user')
+        $requests = WithdrawalRequest::with(['vendor.user', 'paymentMethod'])
             ->when($status === 'open', fn ($q) => $q->whereIn('status', ['pending', 'approved', 'processing']))
             ->when(! in_array($status, ['open', 'all'], true), fn ($q) => $q->where('status', $status))
             ->latest()

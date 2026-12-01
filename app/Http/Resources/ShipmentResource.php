@@ -2,11 +2,23 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Controllers\Admin\ShipmentController;
+use App\Services\StoreRatingService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class ShipmentResource extends JsonResource
 {
+    /** صفحة الطلب للمدير والموظف: الحالات التي يقبلها الخادم للطرد. */
+    private bool $staffView = false;
+
+    public function forStaff(bool $staffView = true): static
+    {
+        $this->staffView = $staffView;
+
+        return $this;
+    }
+
     public function toArray(Request $request): array
     {
         if (! $this->resource) {
@@ -14,6 +26,12 @@ class ShipmentResource extends JsonResource
         }
 
         $window = $this->expectedWindow();
+        // تقييم المتجر لصاحب الطلب بعد التسليم: مرة واحدة لكل متجر في الطلب (StoreRatingService)
+        $isOwnerOfDelivered = $request->user() && $this->relationLoaded('order') && $this->order
+            && $this->order->user_id === $request->user()->id && $this->order->status === 'delivered';
+        $storeRating = $isOwnerOfDelivered
+            ? StoreRatingService::existing($request->user(), $this->order, (int) $this->seller_profile_id)?->rating
+            : null;
 
         return [
             'id' => $this->id,
@@ -34,11 +52,17 @@ class ShipmentResource extends JsonResource
             // العميل يلغي طرد متجر واحد ما دام «قيد المراجعة» وفي الطلب طرود أخرى مفتوحة
             'can_be_cancelled' => $this->status === 'pending',
             'tracking_number' => $this->tracking_number,
+            // التطبيق يطابق الشركة بالرقم لا بالاسم
+            'shipping_company_id' => $this->shipping_company_id,
             'shipping_company' => $this->whenLoaded('shippingCompany', fn () => $this->shippingCompany?->name),
             // صفحة تتبع الطرد عند الشركة (إن وضع المدير رابطاً للشركة)
             'tracking_url' => $this->relationLoaded('shippingCompany') ? $this->trackingUrl() : null,
             'shipped_at' => $this->shipped_at,
             'delivered_at' => $this->delivered_at,
+            'can_rate_store' => $isOwnerOfDelivered && $storeRating === null,
+            'store_rating' => $storeRating,
+            // نفس قواعد ShipmentController::assertParcelAllowed (الطرد المُسلَّم والمغلق بلا حالات)
+            'next_statuses' => $this->when($this->staffView, fn () => ShipmentController::nextParcelStatuses($this->resource, $this->order)),
         ];
     }
 }

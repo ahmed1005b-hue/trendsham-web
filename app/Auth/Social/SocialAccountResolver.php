@@ -25,6 +25,7 @@ class SocialAccountResolver
         if ($user) {
             $this->assertCustomer($user);
             if (! $linked) {
+                $this->assertEmailOwned($user);
                 $this->link($user, $identity);
             }
 
@@ -41,6 +42,8 @@ class SocialAccountResolver
                 'role' => 'customer',
                 'status' => 'active',
             ]);
+            // المزوّد أكّد البريد (byEmail يرفض غير المؤكَّد)
+            $user->forceFill(['email_verified_at' => now()])->save();
             $this->link($user, $identity);
 
             return $user;
@@ -67,6 +70,17 @@ class SocialAccountResolver
         }
         if ($user->status !== 'active') {
             throw new SocialLoginException(__('هذا الحساب غير نشط.'), 403);
+        }
+    }
+
+    /**
+     * حساب سُجّل بهذا البريد دون تأكيده: ربما سجّله غير صاحب البريد، فلا يُسلَّم لمن يدخل بـ Google.
+     * يتأكد البريد حين يستعيد صاحبه كلمة السر برابط البريد.
+     */
+    private function assertEmailOwned(User $user): void
+    {
+        if ($user->email_verified_at === null) {
+            throw new SocialLoginException(__('يوجد حساب بهذا البريد لم يُؤكَّد بعد. ادخل بكلمة السر، أو استعد كلمة السر برابط البريد ليتأكد بريدك، ثم يمكنك الدخول عبر Google وFacebook.'), 409);
         }
     }
 

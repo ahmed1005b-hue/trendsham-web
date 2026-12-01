@@ -11,7 +11,7 @@
         <select id="product-category" name="category_id" class="form-select" required translate="no">
             <option value="">اختر القسم</option>
             @foreach ($categories as $category)
-                <option value="{{ $category->id }}" @selected(old('category_id', $product->category_id ?? '') == $category->id)>{{ __('categories.'.$category->name) }}</option>
+                <option value="{{ $category->id }}" @selected(old('category_id', $product->category_id ?? '') == $category->id)>{{ $category->translatedName() }}</option>
             @endforeach
         </select>
         @error('category_id') <div class="text-danger small">{{ $message }}</div> @enderror

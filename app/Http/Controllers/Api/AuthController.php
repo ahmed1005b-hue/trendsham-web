@@ -13,6 +13,7 @@ use App\Referrals\ReferralException;
 use App\Referrals\ReferralService;
 use App\Services\AccountClosureService;
 use App\Services\InvitationService;
+use App\Services\PasswordResetter;
 use App\Services\Sms\SmsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -73,7 +74,9 @@ class AuthController extends Controller
         }
         RateLimiter::hit($key, 60);
 
-        cache()->put('pending_registration:'.$validated['phone'], [
+        // الطلب المعلّق يُحفظ بمعرّف عشوائي لا برقم الهاتف: من يسجّل بنفس الرقم لا يستبدل بيانات صاحبه
+        $registrationId = Str::random(40);
+        cache()->put(self::pendingRegistrationKey($registrationId), [
             ...$validated,
             'password' => Hash::make($validated['password']),
         ], now()->addMinutes(15));
@@ -81,19 +84,35 @@ class AuthController extends Controller
         $otp = Otp::generateFor($validated['phone']);
         $this->sms->send($validated['phone'], "رمز تفعيل حسابك في تريندشام: {$otp->code}");
 
-        return response()->json(['message' => 'تم إرسال رمز التحقق.']);
+        return response()->json(['message' => 'تم إرسال رمز التحقق.', 'registration_id' => $registrationId]);
+    }
+
+    private static function pendingRegistrationKey(string $registrationId): string
+    {
+        return 'pending_registration:'.$registrationId;
     }
 
     public function verifyRegistration(Request $request)
     {
         $validated = $request->validate([
+            'registration_id' => ['required', 'string', 'max:64'],
             'phone' => ['required', 'string'],
             'code' => ['required', 'string', 'size:6'],
+        ], [
+            'registration_id.required' => 'حدّث التطبيق ثم ابدأ التسجيل من جديد.',
         ]);
 
-        $pending = cache()->get('pending_registration:'.$validated['phone']);
-        if (! $pending) {
+        $pendingKey = self::pendingRegistrationKey($validated['registration_id']);
+        $pending = cache()->get($pendingKey);
+        if (! $pending || $pending['phone'] !== $validated['phone']) {
             return response()->json(['message' => 'انتهت صلاحية الطلب، ابدأ التسجيل من جديد.'], 400);
+        }
+
+        // الرقم أو البريد سُجّل بحساب آخر منذ إرسال الرمز
+        if (User::phoneIs($pending['phone'])->exists() || User::where('email', $pending['email'])->exists()) {
+            cache()->forget($pendingKey);
+
+            return response()->json(['message' => 'رقم الهاتف أو البريد مسجّل بحساب آخر. سجّل الدخول أو ابدأ من جديد.'], 422);
         }
 
         $otp = Otp::where('phone', $validated['phone'])->where('is_used', false)->latest()->first();
@@ -143,7 +162,7 @@ class AuthController extends Controller
             if ($identityDocumentPath) {
                 Storage::disk('identity_documents')->delete($identityDocumentPath);
             }
-            cache()->forget('pending_registration:'.$validated['phone']);
+            cache()->forget($pendingKey);
 
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (Throwable $exception) {
@@ -153,7 +172,7 @@ class AuthController extends Controller
             throw $exception;
         }
 
-        cache()->forget('pending_registration:'.$validated['phone']);
+        cache()->forget($pendingKey);
 
         if ($user->role === 'customer' && ! empty($pending['referral_code'])) {
             try {
@@ -374,12 +393,15 @@ class AuthController extends Controller
             return response()->json(['message' => 'رمز أو رمز تحقق مطلوب.'], 422);
         }
 
-        $user->update(['password' => $validated['password']]);
-        DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+        app(PasswordResetter::class)->reset($user, $validated['password'], viaEmailLink: ! $code);
 
-        try {
-            $user->tokens()->delete();
-        } catch (Throwable $e) {
+        // نفس شروط تسجيل الدخول: الحساب غير النشط لا يأخذ رمز دخول
+        if ($user->status !== 'active') {
+            return response()->json([
+                'message' => $user->role === 'employee' && $user->employee_status === 'pending'
+                    ? 'تم تغيير كلمة المرور. طلب تسجيل الموظف بانتظار موافقة المدير.'
+                    : 'تم تغيير كلمة المرور، لكن هذا الحساب غير نشط.',
+            ], 403);
         }
 
         // من فعّل التحقق بخطوتين يدخل بنفسه بعد التغيير (كلمة السر + الرمز)، لا رمز دخول هنا
@@ -390,12 +412,16 @@ class AuthController extends Controller
             ]);
         }
 
+        // يعيد تفعيل الحساب الموقوف ويلغي طلب الحذف المعلّق، مثل تسجيل الدخول
+        $notice = app(AccountClosureService::class)->onLogin($user);
+
         $newToken = $user->createToken('mobile-app')->plainTextToken;
 
         return response()->json([
             'message' => 'تم تغيير كلمة المرور بنجاح.',
             'token' => $newToken,
             'user' => new UserResource($user),
+            'notice' => $notice,
         ]);
     }
 }

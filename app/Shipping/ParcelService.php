@@ -2,7 +2,9 @@
 
 namespace App\Shipping;
 
+use App\Coupons\CouponRedeemer;
 use App\GiftCards\GiftCardService;
+use App\Loyalty\LoyaltyLedger;
 use App\Models\AppNotification;
 use App\Models\Order;
 use App\Models\Shipment;
@@ -84,17 +86,20 @@ class ParcelService
      * الدفع عند الاستلام: كم يحصّل من الزبون من يسلّم كل طرد (المتجر نفسه أو شركة الشحن).
      * حصة الطرد = بنوده بعد الخصم + أجرة شحنه. ما زاد أو نقص على مستوى الطلب كله
      * (دين شحن سابق، نقاط، رصيد هدايا) يُحمَّل على أول طرد لشركة الشحن، وإلا على أول طرد.
+     * يُعاد بعد إلغاء طرد: يوزَّع ما بقي على الطرود المفتوحة التي لم تُسلَّم (ما قُبض عند تسليم غيرها لا يُطلب ثانية).
      */
     public function assignCashToCollect(Order $order): void
     {
-        $parcels = $order->shipments()->orderBy('id')->get();
+        $open = $order->shipments()->open()->orderBy('id')->get();
+        $parcels = $open->where('status', '!=', 'delivered')->values();
         if ($parcels->isEmpty()) {
             return;
         }
         $items = $order->items()->get()->groupBy('vendor_id');
         $shares = $parcels->mapWithKeys(fn (Shipment $p) => [$p->id => $this->shareOf($p, $items->get($p->seller_profile_id, collect()))]);
 
-        $extra = (int) $order->total - (int) $shares->sum();
+        $collected = (int) $open->where('status', 'delivered')->sum('cod_amount');
+        $extra = (int) $order->total - $collected - (int) $shares->sum();
         $carrier = $parcels->firstWhere('delivery_mode', 'platform') ?? $parcels->first();
         $ordered = $parcels->sortBy(fn (Shipment $p) => $p->id === $carrier->id ? 0 : 1)->values();
 
@@ -219,7 +224,6 @@ class ParcelService
         if ($to === 'cancelled' && $from !== 'cancelled') {
             $items->each->reverseSettlement();
             $this->cash->reverse($order, $parcel);
-            $this->moveExtraCash($order, $parcel, $items);
             $order->restock($items);
             $this->deals->releaseItems($items);
 
@@ -227,50 +231,104 @@ class ParcelService
             $othersOpen = $order->shipments()->open()->whereKeyNot($parcel->id)->exists();
             if ($partial && $othersOpen) {
                 $this->settlePartialCancel($order, $parcel, $items);
+                // الدفع عند الاستلام: ما بقي يُوزَّع من جديد (خصم نقاط أو رصيد كان على الطرد الملغى لا يضيع)
+                if ($order->payment_status !== 'paid' && $order->payments()->where('method', 'cash_on_delivery')->exists()) {
+                    $this->assignCashToCollect($order);
+                }
             }
         }
     }
 
     /**
      * قيمة الطرد = بنوده بعد خصم الكوبون + أجرة شحنه.
-     * غير مدفوع: يُطرح من المبلغ المستحق، وما زاد (إن كان رصيد هدايا قد غطّاه) يعود للرصيد.
-     * مدفوع: يعود كله لرصيد الهدايا، بحد ما دُفع فعلاً.
+     * غير مدفوع: يُطرح من المبلغ المستحق أولاً، وما زاد (إن كان رصيد هدايا قد غطّاه) يعود للرصيد.
+     * مدفوع: يعود لرصيد الهدايا بحد ما بقي مدفوعاً (بطاقة + رصيد هدايا لم يُعد بعد).
+     * total = ما بقي من البطاقة (أو المستحق)، فلا يُطرح منه إلا ما أُخذ من البطاقة؛
+     * ما يُعاد يُحسب من رصيد الهدايا أولاً (فيبقى refundableForOrder صحيحاً عند إلغاء الطلب كله).
+     * طرد رفضه الزبون في طلب مدفوع: أجرة شحنه تبقى للمنصة (من البطاقة) ولا تُعاد.
      */
     private function settlePartialCancel(Order $order, Shipment $parcel, Collection $items): void
     {
-        $goods = (int) $items->sum(fn ($i) => (int) $i->subtotal - (int) $i->discount_amount);
-        $value = $goods + (int) $parcel->shipping_fee;
+        $value = $this->valueOf($parcel, $items);
+        $paid = $order->payment_status === 'paid';
+        $card = $paid ? (int) $order->total : 0;
+        $gift = $this->gifts->refundableForOrder($order);
 
-        if ($order->payment_status === 'paid') {
-            $alreadyReturned = (int) $order->shipments()->sum('refund_amount');
-            $credit = max(0, min($value, (int) $order->total + (int) $order->gift_balance_used - $alreadyReturned));
-            $reduce = 0;
-        } else {
-            $reduce = min((int) $order->total, $value);
-            $credit = min($value - $reduce, $this->gifts->refundableForOrder($order));
-        }
+        $reduce = $paid ? 0 : min((int) $order->total, $value);
+        $returned = min($value - $reduce, $card + $gift);
+        $kept = $parcel->refused_at ? $this->refusalKeep($order, $parcel, partial: true) : 0;
+        $credit = max(0, $returned - $kept);
+        $fromCard = $credit - min($credit, $gift);
 
         $order->update([
             'subtotal' => max(0, (int) $order->subtotal - (int) $items->sum('subtotal')),
             'discount_amount' => max(0, (int) $order->discount_amount - (int) $items->sum('discount_amount')),
             'shipping_fee' => max(0, (int) $order->shipping_fee - (int) $parcel->shipping_fee),
-            'total' => max(0, (int) $order->total - $reduce - $credit),
+            'total' => max(0, (int) $order->total - $reduce - $kept - $fromCard),
         ]);
         if ($credit > 0) {
             $this->gifts->creditForCancelledParcel($order, $credit, $parcel->id);
         }
-        $parcel->update(['refund_amount' => $reduce + $credit]);
+        $parcel->update(['refund_amount' => $credit]);
+
+        $this->restoreExcessPoints($order, $parcel);
+        $this->releaseUnusedCoupon($order);
     }
 
-    /** طرد أُلغي وكان يحمل مبلغاً زائداً من الطلب (مثل دين شحن سابق): يُنقل لطرد مفتوح لم يُسلَّم بعد. */
-    private function moveExtraCash(Order $order, Shipment $parcel, Collection $items): void
+    /** خصم النقاط صار أكبر مما بقي في الطلب: الفائض يعود نقاطاً لصاحبها، ويُنقص خصم الطلب بقدره. */
+    private function restoreExcessPoints(Order $order, Shipment $parcel): void
     {
-        $excess = (int) $parcel->cod_amount - $this->shareOf($parcel, $items);
-        if ($excess <= 0) {
+        $remaining = (int) $order->subtotal - (int) $order->discount_amount + (int) $order->shipping_fee + (int) $order->shipping_debt_charged;
+        $excess = (int) $order->points_discount - max(0, $remaining);
+        if ($excess <= 0 || (int) $order->points_redeemed <= 0) {
             return;
         }
-        $next = $order->shipments()->open()->whereKeyNot($parcel->id)->where('status', '!=', 'delivered')->orderBy('id')->first();
-        $next?->increment('cod_amount', $excess);
+        $points = intdiv((int) $order->points_redeemed * $excess, (int) $order->points_discount);
+        app(LoyaltyLedger::class)->restorePartOfRedeemed($order, $points, 'parcel_points:'.$parcel->id);
+        $order->update([
+            'points_discount' => (int) $order->points_discount - $excess,
+            'points_redeemed' => (int) $order->points_redeemed - $points,
+        ]);
+    }
+
+    /** الطرد الملغى كان وحده ما يغطيه الكوبون (خصم بنود، شحن، هدية): يعود الكوبون لمحفظة الزبون. */
+    private function releaseUnusedCoupon(Order $order): void
+    {
+        if (! $order->customer_coupon_id) {
+            return;
+        }
+        $open = $order->shipments()->open()->get(['seller_profile_id', 'shipping_fee', 'shipping_cost']);
+        $stillUsed = $open->contains(fn (Shipment $p) => (int) $p->shipping_fee < (int) $p->shipping_cost)
+            || $order->items()->whereIn('vendor_id', $open->pluck('seller_profile_id'))
+                ->where(fn ($q) => $q->where('discount_amount', '>', 0)->orWhere('is_gift', true))->exists();
+        if (! $stillUsed) {
+            app(CouponRedeemer::class)->reverse($order);
+        }
+    }
+
+    /** قيمة الطرد في الطلب = بنوده بعد خصم الكوبون + أجرة شحنه. */
+    private function valueOf(Shipment $parcel, Collection $items): int
+    {
+        return (int) $items->sum(fn ($i) => (int) $i->subtotal - (int) $i->discount_amount) + (int) $parcel->shipping_fee;
+    }
+
+    /**
+     * رفض الزبون طرداً من طلب مدفوع: كم من أجرة شحنه تُقتطع مما دُفع بالبطاقة (تحت قفل الطلب، قبل الإلغاء).
+     * ما لا تغطيه البطاقة يصير ديناً على الزبون (ShippingDebt). طلب غير مدفوع: صفر (الأجرة كلها دين).
+     */
+    public function refusalKeep(Order $order, Shipment $parcel, bool $partial): int
+    {
+        if ($order->payment_status !== 'paid') {
+            return 0;
+        }
+        $fee = (int) max($parcel->shipping_cost, $parcel->shipping_fee);
+        $card = (int) $order->total;
+        if (! $partial) {
+            return min($fee, $card);
+        }
+        $value = $this->valueOf($parcel, $order->items()->where('vendor_id', $parcel->seller_profile_id)->get());
+
+        return max(0, min($fee, $card, $value));
     }
 
     /** حالة الطلب من طروده، ثم آثار الطلب إن تغيّرت (تحت قفل الطلب). */

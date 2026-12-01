@@ -72,7 +72,8 @@
         </tr>
     </thead>
     <tbody>
-        @foreach ($order->items as $item)
+        @php $lines = \App\Documents\DocumentSnapshots::invoiceLines($order); @endphp
+        @foreach ($lines['items'] as $item)
             <tr>
                 <td translate="no">{{ $item->product_name }}@if ($item->is_gift) ({{ __('هدية') }})@endif</td>
                 <td translate="no">{{ $item->vendor->store_name }}</td>
@@ -99,6 +100,24 @@
         <td>{{ __('رسوم الشحن') }}</td>
         <td>{{ number_format($order->shipping_fee / 100) }} {{ __('ل.س') }}</td>
     </tr>
+    @if ($lines['debt'] > 0)
+        <tr>
+            <td>{{ __('أجرة شحن طلب رفضت استلامه') }}</td>
+            <td>+ {{ number_format($lines['debt'] / 100) }} {{ __('ل.س') }}</td>
+        </tr>
+    @endif
+    @if ($lines['points'] > 0)
+        <tr>
+            <td>{{ __('خصم النقاط') }}</td>
+            <td>- {{ number_format($lines['points'] / 100) }} {{ __('ل.س') }}</td>
+        </tr>
+    @endif
+    @if ($lines['gift'] > 0)
+        <tr>
+            <td>{{ __('دُفع من رصيد الهدايا') }}</td>
+            <td>- {{ number_format($lines['gift'] / 100) }} {{ __('ل.س') }}</td>
+        </tr>
+    @endif
     <tr class="grand-total">
         <td>{{ __('الإجمالي') }}</td>
         <td>{{ number_format($order->total / 100) }} {{ __('ل.س') }}</td>

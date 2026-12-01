@@ -37,6 +37,9 @@ class Product extends Model
     /** أعلى «سعر قبل الخصم» = ضعف السعر الحالي (خصم 50% على الأكثر): لا خصومات وهمية. */
     public const MAX_LIST_PRICE_MULTIPLIER = 2;
 
+    /** أعلى سعر للمنتج بالليرة (مليار ل.س). */
+    public const MAX_PRICE = 1000000000;
+
     /**
      * قواعد السعر للبائع والموظف: سعر 1 ل.س على الأقل، و«السعر قبل الخصم» أعلى منه ولا يتجاوز ضعفه.
      *
@@ -45,7 +48,7 @@ class Product extends Model
     public static function priceRules(Request $request): array
     {
         return [
-            'price' => ['required', 'numeric', 'min:1'],
+            'price' => ['required', 'numeric', 'min:1', 'max:'.self::MAX_PRICE],
             'compare_at_price' => ['nullable', 'numeric', 'gt:price', function (string $attribute, mixed $value, Closure $fail) use ($request): void {
                 $price = (float) $request->input('price');
                 if ($price > 0 && (float) $value > $price * self::MAX_LIST_PRICE_MULTIPLIER) {
@@ -60,6 +63,7 @@ class Product extends Model
     {
         return [
             'price.min' => __('أقل سعر للمنتج 1 ل.س.'),
+            'price.max' => __('أعلى سعر للمنتج مليار ل.س.'),
             'compare_at_price.gt' => __('السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي.'),
         ];
     }
@@ -194,34 +198,15 @@ class Product extends Model
         return $this->hasMany(ProductVariant::class)->orderBy('color')->orderBy('size');
     }
 
+    /**
+     * العرض القائم الآن: شروط العرض داخل استعلام «الأحدث»، فلا يُخفي عرضٌ قادم أو موقوف عرضاً قائماً.
+     * يربط العرض بمنتجه (chaperone) فلا يُحمَّل المنتج من جديد لحساب سعر العرض.
+     */
     public function activeDailyDeal()
     {
-        $now = now();
-
         return $this->hasOne(DailyDeal::class)
-            ->where('is_active', true)
-            ->where('starts_at', '<=', $now)
-            ->where('ends_at', '>=', $now)
-            ->where(function ($q) {
-                $q->where('max_quantity', 0)
-                    ->orWhereColumn('sold_quantity', '<', 'max_quantity');
-            })
-            ->latestOfMany();
-    }
-
-    public function availableCoupons()
-    {
-        return $this->hasMany(Coupon::class, 'seller_profile_id', 'vendor_id')
-            ->where(function ($q) {
-                $q->whereNull('product_id')->orWhere('product_id', $this->id);
-            })
-            ->where('is_active', true)
-            ->where(function ($q) {
-                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
-            })
-            ->where(function ($q) {
-                $q->whereNull('usage_limit')->orWhereColumn('used_count', '<', 'usage_limit');
-            });
+            ->ofMany(['id' => 'max'], fn ($query) => $query->running(), 'activeDailyDeal')
+            ->chaperone('product');
     }
 
     public function getEffectivePriceAttribute(): int
@@ -271,8 +256,15 @@ class Product extends Model
 
     public function scopePubliclyVisible($query)
     {
+        // متجر معتمد فقط: لا يظهر منتج متجر موقوف أو مرفوض أو قيد المراجعة
         return $query->where('status', 'active')->whereNotNull('admin_approved_at')
-            ->whereDoesntHave('vendor', fn ($v) => $v->where('status', 'suspended')); // متجر موقوف
+            ->whereHas('vendor', fn ($v) => $v->where('status', 'approved'));
+    }
+
+    /** منتجات صفحة القسم: القسم الرئيسي يعرض منتجات أقسامه الفرعية أيضاً (الموقع والتطبيق). */
+    public function scopeInCategory($query, Category $category)
+    {
+        return $query->whereIn('category_id', $category->productCategoryIds());
     }
 
     public function scopePendingReview($query)
@@ -283,7 +275,7 @@ class Product extends Model
     public function isLive(): bool
     {
         return $this->status === 'active' && $this->admin_approved_at !== null
-            && $this->vendor?->status !== 'suspended';
+            && $this->vendor?->status === 'approved';
     }
 
     public function isLowStock(): bool

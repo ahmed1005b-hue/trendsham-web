@@ -73,6 +73,7 @@ class SocialLoginTest extends TestCase
     public function test_existing_customer_with_same_email_is_linked_not_duplicated(): void
     {
         $customer = User::factory()->create(['role' => 'customer', 'email' => 'sara@example.com']);
+        $customer->forceFill(['email_verified_at' => now()])->save();
         $this->fakeGoogle();
 
         $this->postJson('/api/v1/auth/social/google', ['token' => 't'])

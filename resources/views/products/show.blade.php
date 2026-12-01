@@ -248,6 +248,20 @@
                 </div>
             @endforeach
 
+            {{-- «مفيد» (نفس زر التطبيق) --}}
+            <div class="mt-2">
+                @auth
+                    <form action="{{ route('customer.questions.helpful', $question) }}" method="POST" class="d-inline">
+                        @csrf
+                        <button type="submit" class="btn btn-sm {{ $question->helpfulVotes->isNotEmpty() ? 'btn-success' : 'btn-outline-secondary' }}">
+                            <i class="bi bi-hand-thumbs-up" aria-hidden="true"></i> {{ __('مفيد') }} ({{ (int) $question->helpful_count }})
+                        </button>
+                    </form>
+                @else
+                    <span class="small text-muted"><i class="bi bi-hand-thumbs-up" aria-hidden="true"></i> {{ __('مفيد') }} ({{ (int) $question->helpful_count }})</span>
+                @endauth
+            </div>
+
             {{-- نموذج الإجابة --}}
             @auth
                 <form action="{{ route('customer.questions.answer', $question) }}" method="POST" class="mt-2">

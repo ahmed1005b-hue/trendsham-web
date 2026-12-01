@@ -36,8 +36,15 @@ class DailyDealController extends Controller
         return view('seller.daily-deals.index', compact('deals'));
     }
 
+    /** مثل التطبيق: المتجر غير المعتمد (أو الموقوف) لا ينشئ عروضاً ولا يعدّلها. */
+    private function ensureApprovedStore(): void
+    {
+        abort_unless(auth()->user()->sellerProfile?->isApproved(), 403, 'يجب اعتماد متجرك من الإدارة أولاً.');
+    }
+
     public function create()
     {
+        $this->ensureApprovedStore();
         $products = $this->eligibleProducts();
         abort_if($products->isEmpty(), 404, 'لا توجد منتجات مؤهلة. يجب أن يكون منتجك مفعلاً ومعتمداً من الإدارة.');
 
@@ -46,14 +53,8 @@ class DailyDealController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'product_id' => ['required', 'exists:products,id,deleted_at,NULL'],
-            'discount_percentage' => ['required', 'numeric', 'min:1', 'max:90'],
-            'special_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
-            'starts_at' => ['required', 'date'],
-            'ends_at' => ['required', 'date', 'after:starts_at'],
-            'max_quantity' => ['nullable', 'integer', 'min:0'],
-        ]);
+        $this->ensureApprovedStore();
+        $validated = $request->validate(DailyDeal::rules($request), DailyDeal::ruleMessages());
         $validated['special_price'] = $request->filled('special_price') ? $validated['special_price'] : null;
 
         // تأكيد أن المنتج يملكه البائع فعلاً
@@ -65,12 +66,7 @@ class DailyDealController extends Controller
             ->findOrFail($validated['product_id']);
 
         // منع تداخل عرضين على نفس المنتج
-        $overlap = DailyDeal::where('product_id', $validated['product_id'])
-            ->where('ends_at', '>', $validated['starts_at'])
-            ->exists();
-        if ($overlap) {
-            return back()->withInput()->withErrors(['starts_at' => 'يوجد عرض آخر نشط أو قادم على هذا المنتج في نفس الفترة.']);
-        }
+        DailyDeal::ensureNoOverlap((int) $validated['product_id'], $validated['starts_at'], $validated['ends_at']);
 
         $validated['is_active'] = true;
         DailyDeal::create($validated);
@@ -82,6 +78,7 @@ class DailyDealController extends Controller
     public function edit(DailyDeal $deal)
     {
         Gate::authorize('manage', $deal);
+        $this->ensureApprovedStore();
         $products = $this->eligibleProducts();
 
         return view('seller.daily-deals.edit', ['deal' => $deal, 'products' => $products]);
@@ -90,16 +87,11 @@ class DailyDealController extends Controller
     public function update(Request $request, DailyDeal $deal)
     {
         Gate::authorize('manage', $deal);
+        $this->ensureApprovedStore();
 
-        $validated = $request->validate([
-            'product_id' => ['required', 'exists:products,id,deleted_at,NULL'],
-            'discount_percentage' => ['required', 'numeric', 'min:1', 'max:90'],
-            'special_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
-            'starts_at' => ['required', 'date'],
-            'ends_at' => ['required', 'date', 'after:starts_at'],
-            'max_quantity' => ['nullable', 'integer', 'min:0'],
+        $validated = $request->validate(DailyDeal::rules($request) + [
             'is_active' => ['sometimes', 'boolean'],
-        ]);
+        ], DailyDeal::ruleMessages());
         $validated['special_price'] = $request->filled('special_price') ? $validated['special_price'] : null;
 
         Product::whereHas('vendor', function ($q) {
@@ -109,13 +101,7 @@ class DailyDealController extends Controller
             ->whereNotNull('admin_approved_at')
             ->findOrFail($validated['product_id']);
 
-        $overlap = DailyDeal::where('product_id', $validated['product_id'])
-            ->where('id', '!=', $deal->id)
-            ->where('ends_at', '>', $validated['starts_at'])
-            ->exists();
-        if ($overlap) {
-            return back()->withInput()->withErrors(['starts_at' => 'يوجد عرض آخر نشط أو قادم على هذا المنتج في نفس الفترة.']);
-        }
+        DailyDeal::ensureNoOverlap((int) $validated['product_id'], $validated['starts_at'], $validated['ends_at'], $deal->id);
 
         $deal->update($validated);
 
@@ -135,6 +121,7 @@ class DailyDealController extends Controller
     public function toggleStatus(DailyDeal $deal)
     {
         Gate::authorize('manage', $deal);
+        $this->ensureApprovedStore();
         $deal->update(['is_active' => ! $deal->is_active]);
 
         return redirect()->route('seller.daily-deals.index')

@@ -42,6 +42,6 @@ class ParcelRefusal
     {
         return $debt > 0
             ? __('سُجّل رفض الاستلام وأُلغي الطلب. أُضيف :fee ديناً على الزبون ومُنع من الدفع عند الاستلام شهراً.', ['fee' => number_format($debt / 100).' ل.س'])
-            : __('سُجّل رفض الاستلام وأُلغي الطلب. الطلب كان مدفوعاً: اخصم أجرة الشحن (:fee) مما تعيده للزبون.', ['fee' => number_format(max($shipment->shipping_cost, $shipment->shipping_fee) / 100).' ل.س']);
+            : __('سُجّل رفض الاستلام. الطلب كان مدفوعاً: اقتُطعت أجرة الشحن (:fee) مما يُعاد للزبون.', ['fee' => number_format(max($shipment->shipping_cost, $shipment->shipping_fee) / 100).' ل.س']);
     }
 }

@@ -161,9 +161,9 @@ class ReferralTest extends TestCase
         $this->postJson('/api/v1/auth/register', $payload + ['referral_code' => 'NOPE1'])
             ->assertStatus(422)->assertJsonValidationErrors('referral_code');
 
-        $this->postJson('/api/v1/auth/register', $payload + ['referral_code' => ReferralCode::for($inviter->id)])->assertOk();
+        $registrationId = $this->postJson('/api/v1/auth/register', $payload + ['referral_code' => ReferralCode::for($inviter->id)])->assertOk()->json('registration_id');
         $code = (string) Otp::latest('id')->value('code');
-        $this->postJson('/api/v1/auth/register/verify', ['phone' => $phone, 'code' => $code])->assertOk();
+        $this->postJson('/api/v1/auth/register/verify', ['registration_id' => $registrationId, 'phone' => $phone, 'code' => $code])->assertOk();
 
         $friend = User::where('email', 'new-app-friend@ref.test')->firstOrFail();
         $this->assertSame($inviter->id, Referral::where('referee_id', $friend->id)->value('referrer_id'));

@@ -102,9 +102,14 @@ class CustomerOrderCanceller
         }
 
         try {
-            app(ParcelService::class)->change($parcel, 'cancelled', function (Shipment $locked) {
+            app(ParcelService::class)->change($parcel, 'cancelled', function (Shipment $locked, Order $lockedOrder) {
                 if ($locked->status !== 'pending') {
                     throw new \DomainException(self::NOT_CANCELLABLE);
+                }
+                // إلغاءان متزامنان لطردين: الثاني صار آخر طرد، فلا يلغي طلباً مدفوعاً كاملاً دون رد المال
+                if ($lockedOrder->needsRefundBeforeCancel()
+                    && $lockedOrder->shipments()->open()->whereKeyNot($locked->id)->doesntExist()) {
+                    throw new \DomainException(self::PAID_NEEDS_SUPPORT);
                 }
             });
         } catch (\DomainException) {

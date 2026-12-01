@@ -32,7 +32,8 @@ class ProductController extends Controller
         $product->update(['admin_approved_at' => now(), 'rejection_note' => null]);
         app(StaffActivityLog::class)->product($request->user(), 'product.approve', $product);
 
-        AppNotification::send($product->vendor->user_id, 'product_approved', "تمت الموافقة على منتج \"{$product->name}\"", null, null);
+        AppNotification::send($product->vendor->user_id, 'product_approved', "تمت الموافقة على منتج \"{$product->name}\"",
+            'صار المنتج ظاهر للزوار الآن.', route('seller.products.index'));
 
         return new ProductResource($product);
     }
@@ -44,7 +45,8 @@ class ProductController extends Controller
         $product->update(['status' => 'draft', 'admin_approved_at' => null, 'rejection_note' => $validated['rejection_note']]);
         app(StaffActivityLog::class)->product($request->user(), 'product.reject', $product, ['note' => $validated['rejection_note']]);
 
-        AppNotification::send($product->vendor->user_id, 'product_rejected', "تم رفض منتج \"{$product->name}\"", $validated['rejection_note'], null);
+        AppNotification::send($product->vendor->user_id, 'product_rejected', "تم رفض منتج \"{$product->name}\"",
+            $validated['rejection_note'], route('seller.products.edit', $product));
 
         return new ProductResource($product);
     }

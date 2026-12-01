@@ -47,10 +47,11 @@ class CheckoutController extends Controller
         // اختيارات الشحن: من الرابط عند تغييرها، وإلا ما حُفظ في الجلسة، وإلا محافظة العنوان الافتراضي
         $shipping = $this->shippingChoice($request);
         $quotes = ['home' => $shipping->quote($items, 'home'), 'center' => $shipping->quote($items, 'center')];
-        $homeFee = $quotes['home']['fee'];
+        // الكوبون يُقيَّم على أجرة الطريقة المختارة، كما عند تأكيد الطلب (store) وفي التطبيق
+        $selectedFee = $quotes[$shipping->method]['fee'];
 
         // السلة كما تراها خدمة الكوبونات: كل سطر فيه product و subtotal
-        $pick = app(CouponSelector::class)->best($user, $items->values(), $homeFee);
+        $pick = app(CouponSelector::class)->best($user, $items->values(), $selectedFee);
         $choice = $request->session()->get('checkout_coupon');
         $auto = $choice === null;
         $chosen = null;
@@ -181,10 +182,11 @@ class CheckoutController extends Controller
             return redirect()->route('customer.cart.index')->with('error', 'سلتك فارغة، أضف منتجات أولاً قبل إتمام الشراء.');
         }
 
+        // كل بند يجب أن يكون قابلاً للشراء الآن (كمية، لون/مقاس، منتج ظاهر): الرسالة تسمّي البند وسببه، والسلة تعلّمه
         foreach ($items as $item) {
-            $stock = $item->variant ? $item->variant->stock_quantity : $item->product->stock_quantity;
-            if (! $item->product->isLive() || $stock < $item->quantity) {
-                return back()->with('error', "الكمية المتوفرة من \"{$item->product->name}\" لم تعد كافية، رجاءً حدّث السلة.");
+            if (($reason = $item->unavailableReason()) !== null) {
+                return redirect()->route('customer.cart.index')
+                    ->with('error', __('لا يمكن إتمام الطلب بسبب ":product": :reason', ['product' => $item->product?->name, 'reason' => $reason]));
             }
         }
 
@@ -202,6 +204,9 @@ class CheckoutController extends Controller
                     throw new \DomainException('already_ordered');
                 }
 
+                // الأقفال بترتيب المعرّف لا بترتيب السلة: مشتريان بسلتين معكوستين لا يتعطلان (deadlock)
+                Product::whereIn('id', $items->pluck('product_id'))->orderBy('id')->lockForUpdate()->get(['id']);
+                ProductVariant::whereIn('id', $items->pluck('variant_id')->filter())->orderBy('id')->lockForUpdate()->get(['id']);
                 $products = collect($items->pluck('product_id'))
                     ->map(fn ($id) => Product::with('activeDailyDeal')->whereKey($id)->lockForUpdate()->first());
 
@@ -223,8 +228,7 @@ class CheckoutController extends Controller
                 $products = $products->keyBy('id');
                 $lines = $items->map(function ($item) use ($products) {
                     $product = $products[$item->product_id];
-                    $stock = $item->variant ? $item->variant->stock_quantity : $product->stock_quantity;
-                    if ($stock < $item->quantity) {
+                    if ($item->unavailableReason($product) !== null) {
                         throw new \DomainException('stock_conflict');
                     }
                     if (! $item->hasCurrentPrice($product)) {
@@ -238,6 +242,7 @@ class CheckoutController extends Controller
                         'variant' => $item->variant,
                         'vendor_id' => $product->vendor_id,
                         'product_id' => $product->id,
+                        'quantity' => $item->quantity,
                         'subtotal' => $lineSubtotal,
                     ];
                 });

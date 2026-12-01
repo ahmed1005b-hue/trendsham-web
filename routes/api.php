@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\WithdrawalController as WithdrawalReceiptController;
 use App\Http\Controllers\Api\AccountClosureController;
 use App\Http\Controllers\Api\AddressController;
 use App\Http\Controllers\Api\Admin\AccountingController as AdminAccountingController;
@@ -80,7 +81,6 @@ use App\Http\Controllers\Api\SellerReviewController;
 use App\Http\Controllers\Api\ShippingCenterController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\Api\SocialLinkController;
-use App\Http\Controllers\Api\StoreController;
 use App\Http\Controllers\Api\StoreFollowController;
 use App\Http\Controllers\Api\StoriesController;
 use App\Http\Controllers\Api\TwoFactorController as ApiTwoFactorController;
@@ -102,15 +102,8 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
     Route::post('/auth/forgot-password', [AuthController::class, 'requestReset'])->middleware('throttle:otp');
-    Route::post('/auth/password/forgot', [AuthController::class, 'requestReset'])->middleware('throttle:otp');
-    Route::post('/auth/password/request', [AuthController::class, 'requestReset'])->middleware('throttle:otp');
-    Route::post('/auth/request-password-reset', [AuthController::class, 'requestReset'])->middleware('throttle:otp');
-    Route::post('/auth/password/email', [AuthController::class, 'requestReset'])->middleware('throttle:otp');
-    Route::post('/auth/forgot_password', [AuthController::class, 'requestReset'])->middleware('throttle:otp');
 
     Route::post('/auth/reset-password', [AuthController::class, 'reset'])->middleware('throttle:verify');
-    Route::post('/auth/password/reset', [AuthController::class, 'reset'])->middleware('throttle:verify');
-    Route::post('/auth/password/update-reset', [AuthController::class, 'reset'])->middleware('throttle:verify');
 
     Route::get('/categories', [CategoryController::class, 'index']);
     Route::get('/shipping-centers', [ShippingCenterController::class, 'index']);
@@ -140,9 +133,6 @@ Route::prefix('v1')->group(function () {
 
     // عروض اليوم - عامة للجميع (تُستخدم في الصفحة الرئيسية للتطبيق)
     Route::get('/daily-deal', [DailyDealController::class, 'index']);
-
-    Route::post('/forgot-password', [AuthController::class, 'requestReset'])->middleware('throttle:otp');
-    Route::post('/reset-password', [AuthController::class, 'reset'])->middleware('throttle:verify');
 
     // مساعد خدمة العملاء الذكي - عام (يدعم الزبون المسجّل والزائر بنفس الوقت،
     // الـ Controller يتحقق من التوكن يدوياً لو موجود دون أن يفرضه).
@@ -181,11 +171,17 @@ Route::prefix('v1')->group(function () {
         Route::get('/seller/profile', [SellerProfileController::class, 'show']);
         Route::post('/seller-application', [SellerApplicationController::class, 'store']);
 
-        Route::get('/cart', [CartController::class, 'index']);
-        Route::post('/cart', [CartController::class, 'store']);
-        Route::put('/cart/{cartItem}', [CartController::class, 'update']);
-        Route::delete('/cart/{cartItem}', [CartController::class, 'destroy']);
-        Route::delete('/cart', [CartController::class, 'clearAll']);
+        // السلة للعملاء فقط مثل الموقع (كان البائع/المدير يملأ سلة ثم يُمنع عند الدفع)
+        Route::middleware('role:customer')->group(function () {
+            Route::get('/cart', [CartController::class, 'index']);
+            Route::post('/cart', [CartController::class, 'store']);
+            Route::put('/cart/{cartItem}', [CartController::class, 'update']);
+            Route::delete('/cart/{cartItem}', [CartController::class, 'destroy']);
+            Route::delete('/cart', [CartController::class, 'clearAll']);
+        });
+
+        // إيصال تحويل السحب (نفس رابط الموقع): البائع صاحب الطلب أو المدير (WithdrawalRequestPolicy)
+        Route::get('/withdrawals/{withdrawalRequest}/receipt', [WithdrawalReceiptController::class, 'receipt'])->whereNumber('withdrawalRequest');
 
         // الشراء للعملاء فقط (مثل الموقع): حساب البائع/المدير لا يُنشئ طلب شراء
         Route::middleware('role:customer')->group(function () {
@@ -412,6 +408,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/employees/{user}/reject', [AdminSellerController::class, 'rejectEmployee']);
         Route::get('/employees/team', [AdminSellerController::class, 'team']);
         Route::put('/employees/{user}/permissions', [AdminSellerController::class, 'updateEmployeePermissions']);
+        Route::post('/employees/{user}/remove', [AdminSellerController::class, 'removeEmployee']);
         Route::get('/staff-activity', [AdminStaffActivityController::class, 'index']);
         Route::post('/sellers/{sellerProfile}/approve', [AdminSellerController::class, 'approve']);
         Route::post('/sellers/{sellerProfile}/reject', [AdminSellerController::class, 'reject']);
@@ -486,7 +483,6 @@ Route::prefix('v1')->group(function () {
         Route::post('/invitations/{invitation}/revoke', [InvitationController::class, 'revoke']);
         Route::get('/settings', [AdminSettingController::class, 'show']);
         Route::put('/settings', [AdminSettingController::class, 'update']);
-        Route::post('/store/visit', [StoreController::class, 'trackVisit']);
 
         // دعم الإدارة - التواصل مع البائعين
         Route::get('/support', [ApiAdminSupportController::class, 'index'])->name('api.admin.support.index');

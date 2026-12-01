@@ -25,6 +25,8 @@ class IdentityDocumentController extends Controller
 
         $profile = $request->user()->sellerProfile;
         abort_unless($profile, 404);
+        // المتجر الموقوف لا يخرج من الإيقاف بإعادة التوثيق: الإدارة وحدها تعيد تفعيله
+        abort_if($profile->isSuspended(), 409, __('متجرك موقوف من الإدارة، فلا يمكن إرسال وثيقة هوية الآن. تواصل مع الدعم لإعادة تفعيله.'));
         $previousStatus = $profile->status;
         $approvedLegacy = $profile->status === 'approved' && ! filled($profile->identity_verified_at);
         abort_if($profile->status === 'approved' && filled($profile->identity_verified_at), 409, 'تم اعتماد هوية متجرك بالفعل.');

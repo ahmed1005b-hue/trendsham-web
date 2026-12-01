@@ -87,6 +87,31 @@ class StaffOrderStatusChanger
         }
     }
 
+    /**
+     * الحالات التي يقبلها الخادم الآن لهذا الطلب (يعرضها التطبيق كما هي بدل إعادة كتابة القواعد).
+     *
+     * @return list<string>
+     */
+    public static function nextStatuses(Order $order): array
+    {
+        if ($order->status === 'cancelled') {
+            return [];
+        }
+
+        return array_values(array_filter(self::STATUSES, function (string $to) use ($order): bool {
+            if ($to === $order->status) {
+                return false;
+            }
+            try {
+                self::assertAllowed($order, $to);
+            } catch (\DomainException) {
+                return false;
+            }
+
+            return true;
+        }));
+    }
+
     /** هل خرجت بضاعة من الطلب؟ (حالة الطلب نفسه أو أي طرد مفتوح؛ الطلبات القديمة قد تكون بلا طرود بعد) */
     public static function hasShipped(Order $order): bool
     {

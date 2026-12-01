@@ -16,10 +16,13 @@ class ApplicationController extends Controller
     {
         $user = $request->user();
         $profile = $user->sellerProfile;
-        // فتح متجر جديد بدعوة من الإدارة فقط؛ هنا يوثّق البائع المدعو هوية متجره
-        if (! $profile) {
+        // نفس قاعدة الموقع: المدير لا يقدّم، وفتح متجر جديد بدعوة فقط (صاحب متجر أو حساب بدور بائع دُعي ولم يُنشأ متجره)
+        abort_if($user->role === 'admin', 403, __('حساب المدير مخصص لمراجعة طلبات البائعين واعتمادها، وليس لتقديم طلب تحقق كبائع.'));
+        if (! $profile && $user->role !== 'seller') {
             return response()->json(['message' => __('فتح المتاجر على تريندشام بدعوة من الإدارة فقط.')], 403);
         }
+        // المتجر الموقوف لا يخرج من الإيقاف بإعادة التوثيق: الإدارة وحدها تعيد تفعيله
+        abort_if($profile?->isSuspended(), 409, __('متجرك موقوف من الإدارة، فلا يمكن إرسال وثيقة هوية الآن. تواصل مع الدعم لإعادة تفعيله.'));
         $previousStatus = $profile?->status;
         $approvedLegacy = $profile?->status === 'approved' && ! filled($profile->identity_verified_at);
         if ($profile?->status === 'approved' && filled($profile->identity_verified_at)) {

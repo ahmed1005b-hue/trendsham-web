@@ -38,6 +38,8 @@ final class LedgerType
 
     public const DEBT_PAYMENT = 'debt_payment';
 
+    public const STORY_FEE = 'story_fee';
+
     public static function labels(): array
     {
         return [
@@ -58,6 +60,7 @@ final class LedgerType
             self::CASH_COLLECTED => 'مبلغ حصّلته نقداً من الزبون',
             self::CASH_COLLECTED_REVERSAL => 'إلغاء مبلغ محصّل',
             self::DEBT_PAYMENT => 'تسديد دين للمنصة',
+            self::STORY_FEE => 'رسم نشر ستوري',
         ];
     }
 

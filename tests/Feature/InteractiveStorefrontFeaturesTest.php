@@ -113,6 +113,7 @@ class InteractiveStorefrontFeaturesTest extends TestCase
 
         $product->update(['admin_approved_at' => now()]);
         $product->update(['name' => 'تم تعديل العنوان']);
+        $this->app->terminate();   // التنبيه يُرسل بعد الرد
         $this->assertSame(1, AppNotification::where('user_id', $customer->id)->where('type', 'store_new_product')->count());
         $this->assertSame('أضاف المتجر منتجاً جديداً. اكتشفه الآن.', AppNotification::where('type', 'store_new_product')->first()->body);
 
@@ -220,7 +221,7 @@ class InteractiveStorefrontFeaturesTest extends TestCase
 
     public function test_business_hours_respect_multiple_periods_closed_days_timezone_and_legacy_text(): void
     {
-        $service = new BusinessHoursStatus();
+        $service = new BusinessHoursStatus;
         $schedule = [
             'timezone' => 'Asia/Damascus',
             'days' => [

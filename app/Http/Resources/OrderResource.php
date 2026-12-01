@@ -3,13 +3,25 @@
 namespace App\Http\Resources;
 
 use App\Loyalty\Models\LoyaltyTransaction;
+use App\Models\Order;
 use App\Services\OrderArchiver;
 use App\Services\OrderTimeline;
+use App\Services\StaffOrderStatusChanger;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class OrderResource extends JsonResource
 {
+    /** @var array<string, string> */
+    public const PAYMENT_STATUS_LABELS = [
+        'paid' => 'مدفوع',
+        'refunded' => 'مُسترد',
+        'failed' => 'فشل الدفع',
+        'cancelled' => 'ملغي',
+        'pending' => 'غير مدفوع',
+        'unpaid' => 'غير مدفوع',
+    ];
+
     /** صفحة الطلب للمدير والموظف: السجل الزمني وهل يُؤرشف. */
     private bool $staffView = false;
 
@@ -37,12 +49,10 @@ class OrderResource extends JsonResource
 
     public function toArray(Request $request): array
     {
-        $payment = $this->whenLoaded('payment') ? $this->payment : $this->payment()->first();
-        $paymentStatus = $this->payment_status ?? ($payment?->status ? (in_array($payment->status, ['paid', 'failed', 'cancelled', 'refunded'], true) ? ($payment->status === 'paid' ? 'paid' : ($payment->status === 'refunded' ? 'paid' : $payment->status)) : 'pending') : 'unpaid');
-        if (($payment?->status ?? null) === 'paid') {
-            $paymentStatus = 'paid';
-        }
-        if (($this->payment_status ?? null) === 'paid') {
+        $payment = $this->relationLoaded('payment') ? $this->payment : $this->payment()->first();
+        // المسترد يبقى «مسترداً» (كان يظهر «مدفوع» لطلب رُدّ ماله)
+        $paymentStatus = $this->payment_status ?? ($payment?->status ? (in_array($payment->status, ['paid', 'failed', 'cancelled', 'refunded'], true) ? $payment->status : 'pending') : 'unpaid');
+        if (($payment?->status ?? null) === 'paid' && $paymentStatus !== 'refunded') {
             $paymentStatus = 'paid';
         }
 
@@ -50,7 +60,9 @@ class OrderResource extends JsonResource
             'id' => $this->id,
             'order_number' => $this->order_number,
             'status' => $this->status,
+            'status_label' => __(Order::STATUS_LABELS[$this->status] ?? $this->status),
             'payment_status' => $paymentStatus,
+            'payment_status_label' => __(self::PAYMENT_STATUS_LABELS[$paymentStatus] ?? 'غير مدفوع'),
             'payment_method' => $payment?->method, // cash_on_delivery | card | wallet
             'archived_at' => $this->archived_at,
             'subtotal' => $this->subtotal / 100,
@@ -76,14 +88,20 @@ class OrderResource extends JsonResource
             'can_be_cancelled' => $this->status === 'pending' && ! $this->needsRefundBeforeCancel(),
             'needs_refund_before_cancel' => $this->needsRefundBeforeCancel(),
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
-            'payment' => new PaymentResource($this->whenLoaded('payment')),
-            // المتحكمات تحمّل shipment (مفرد) غالباً؛ نعرضها ضمن shipments ليقرأها التطبيق.
+            'payment' => $this->when($this->relationLoaded('payment'), fn () => $this->sellerTotals !== null
+                // البائع يرى طريقة الدفع وحالته فقط، لا مرجع الدفعة وبوابتها للطلب كله
+                ? ($payment ? ['method' => $payment->method, 'status' => $payment->status] : [])
+                : new PaymentResource($payment)),
+            // كل طرود الطلب (طرد لكل متجر)؛ قائمة فارغة إن لم تُحمَّل
             'shipments' => $this->relationLoaded('shipments')
-                ? ShipmentResource::collection($this->shipments->each->setRelation('order', $this->resource))
-                : ShipmentResource::collection($this->relationLoaded('shipment') && $this->shipment ? collect([$this->shipment]) : collect()),
+                ? $this->shipments->each->setRelation('order', $this->resource)
+                    ->map(fn ($shipment) => (new ShipmentResource($shipment))->forStaff($this->staffView))->values()
+                : [],
             'created_at' => $this->created_at,
             'timeline' => $this->when($this->staffView, fn () => app(OrderTimeline::class)->forApi($this->resource)),
             'archive_blocker' => $this->when($this->staffView, fn () => $this->archived_at ? null : app(OrderArchiver::class)->blocker($this->resource)),
+            // ما يقبله الخادم الآن (نفس StaffOrderStatusChanger)، فلا يعرض التطبيق حالة يرفضها
+            'next_statuses' => $this->when($this->staffView, fn () => StaffOrderStatusChanger::nextStatuses($this->resource)),
         ];
 
         if ($this->sellerTotals !== null) {

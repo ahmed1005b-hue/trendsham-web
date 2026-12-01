@@ -9,10 +9,10 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Services\EmployeeWorkload;
 use App\Services\OrderArchiver;
-use App\Services\ProductVariantSync;
 use App\Services\StaffActivityLog;
 use App\Services\StaffOrderSearch;
 use App\Services\StaffOrderStatusChanger;
+use App\Services\StaffProductEditor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -93,29 +93,10 @@ class EmployeeController extends Controller
         return ProductResource::collection($query->paginate(20));
     }
 
-    public function updateProduct(Request $request, Product $product)
+    /** نفس تعديل لوحة الموظف في الموقع (StaffProductEditor): قواعد السعر وصورة الكمية وحركة المخزون. */
+    public function updateProduct(Request $request, Product $product, StaffProductEditor $editor)
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'category_id' => ['required', 'exists:categories,id,deleted_at,NULL'],
-            'price' => ['required', 'numeric', 'min:0.01'],
-            'compare_at_price' => ['nullable', 'numeric', 'gt:price'],
-            'stock_quantity' => ['required', 'integer', 'min:0'],
-        ]);
-
-        $product->update([
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            'category_id' => $validated['category_id'],
-            'price' => (int) round($validated['price'] * 100),
-            'compare_at_price' => isset($validated['compare_at_price'])
-                ? (int) round($validated['compare_at_price'] * 100)
-                : null,
-            'stock_quantity' => $validated['stock_quantity'],
-        ]);
-        app(ProductVariantSync::class)->syncProductStock($product);
-        app(StaffActivityLog::class)->product($request->user(), 'product.update', $product);
+        $editor->update($request, $product, $editor->validate($request));
 
         return new ProductResource($product->fresh(['vendor', 'category', 'primaryImage']));
     }

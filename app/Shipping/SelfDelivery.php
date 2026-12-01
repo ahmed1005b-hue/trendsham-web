@@ -56,6 +56,17 @@ class SelfDelivery
         ];
     }
 
+    /**
+     * الاستلام من محل المتجر: البائع يقبض نقداً بنفسه كالتوصيل الخاص، فيُشترط متجر موثّق ودين تحت الحد.
+     * (عرض الأجرة لا يعرف طريقة الدفع بعد، فالشرط على الاستلام من المحل عموماً.)
+     */
+    public function pickupAllowed(SellerProfile $seller): bool
+    {
+        $status = $this->status($seller);
+
+        return $seller->isIdentityVerified() && ! ($status['limit'] > 0 && $status['debt'] >= $status['limit']);
+    }
+
     /** دين البائع للمنصة = رصيد محفظته إن كان بالسالب. */
     public static function debt(SellerProfile $seller): int
     {

@@ -52,8 +52,11 @@
                     </div>
                 @endforeach
                 <button class="btn btn-sm btn-primary ms-auto">{{ __('حفظ') }}</button>
+                <button type="submit" form="remove-employee-{{ $member->id }}" class="btn btn-sm btn-outline-danger">{{ __('إخراج من الفريق') }}</button>
             </div>
         </form>
+        <form id="remove-employee-{{ $member->id }}" method="POST" action="{{ route('admin.employees.remove', $member) }}" class="d-none"
+              onsubmit="return confirm(@js(__('سيُوقف حساب :name ويخرج من كل أجهزته. متابعة؟', ['name' => $member->name])))">@csrf</form>
     @empty
         <div class="card card-body text-muted">{{ __('لا يوجد موظفون معتمدون بعد.') }}</div>
     @endforelse

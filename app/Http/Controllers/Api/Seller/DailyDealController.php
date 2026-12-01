@@ -38,7 +38,7 @@ class DailyDealController extends Controller
             'product_name' => $deal->product?->name,
             'discount_percentage' => (float) $deal->discount_percentage,
             'special_price' => $deal->special_price !== null ? (float) $deal->special_price : null,
-            'discounted_price' => (float) $deal->discounted_price,
+            'discounted_price' => round($deal->discounted_price / 100, 2),
             'starts_at' => $deal->starts_at->toIso8601String(),
             'ends_at' => $deal->ends_at->toIso8601String(),
             'max_quantity' => $deal->max_quantity,
@@ -63,7 +63,7 @@ class DailyDealController extends Controller
             'eligible_products' => $this->eligibleProducts($vendor)->map(fn ($p) => [
                 'id' => $p->id,
                 'name' => $p->name,
-                'price' => (float) $p->price,
+                'price' => $p->price / 100,
             ]),
             'deals' => $deals->map(fn ($d) => $this->formatDeal($d)),
         ]);
@@ -73,14 +73,7 @@ class DailyDealController extends Controller
     {
         $vendor = $this->vendor($request);
 
-        $validated = $request->validate([
-            'product_id' => ['required', 'integer', 'exists:products,id,deleted_at,NULL'],
-            'discount_percentage' => ['required', 'numeric', 'min:1', 'max:90'],
-            'special_price' => ['nullable', 'numeric', 'min:0'],
-            'starts_at' => ['required', 'date'],
-            'ends_at' => ['required', 'date', 'after:starts_at'],
-            'max_quantity' => ['nullable', 'integer', 'min:0'],
-        ]);
+        $validated = $request->validate(DailyDeal::rules($request), DailyDeal::ruleMessages());
 
         // تأكيد أن المنتج يملكه البائع فعلاً ومؤهل
         $exists = Product::where('id', $validated['product_id'])
@@ -90,12 +83,7 @@ class DailyDealController extends Controller
             ->exists();
         abort_unless($exists, 403, 'المنتج غير موجود أو غير مؤهل للعروض.');
 
-        $overlap = DailyDeal::where('product_id', $validated['product_id'])
-            ->where('ends_at', '>', $validated['starts_at'])
-            ->exists();
-        if ($overlap) {
-            return response()->json(['message' => 'يوجد عرض آخر نشط أو قادم على هذا المنتج في نفس الفترة.'], 422);
-        }
+        DailyDeal::ensureNoOverlap((int) $validated['product_id'], $validated['starts_at'], $validated['ends_at']);
 
         $deal = DailyDeal::create($validated + ['is_active' => true]);
 
@@ -110,15 +98,9 @@ class DailyDealController extends Controller
         $vendor = $this->vendor($request);
         Gate::authorize('manage', $deal);
 
-        $validated = $request->validate([
-            'product_id' => ['required', 'integer', 'exists:products,id,deleted_at,NULL'],
-            'discount_percentage' => ['required', 'numeric', 'min:1', 'max:90'],
-            'special_price' => ['nullable', 'numeric', 'min:0'],
-            'starts_at' => ['required', 'date'],
-            'ends_at' => ['required', 'date', 'after:starts_at'],
-            'max_quantity' => ['nullable', 'integer', 'min:0'],
+        $validated = $request->validate(DailyDeal::rules($request) + [
             'is_active' => ['sometimes', 'boolean'],
-        ]);
+        ], DailyDeal::ruleMessages());
 
         $exists = Product::where('id', $validated['product_id'])
             ->where('vendor_id', $vendor->id)
@@ -127,13 +109,7 @@ class DailyDealController extends Controller
             ->exists();
         abort_unless($exists, 403, 'المنتج غير موجود أو غير مؤهل للعروض.');
 
-        $overlap = DailyDeal::where('product_id', $validated['product_id'])
-            ->where('id', '!=', $deal->id)
-            ->where('ends_at', '>', $validated['starts_at'])
-            ->exists();
-        if ($overlap) {
-            return response()->json(['message' => 'يوجد عرض آخر نشط أو قادم على هذا المنتج في نفس الفترة.'], 422);
-        }
+        DailyDeal::ensureNoOverlap((int) $validated['product_id'], $validated['starts_at'], $validated['ends_at'], $deal->id);
 
         $deal->update($validated);
 

@@ -55,6 +55,10 @@ class LoyaltyCheckout
         $payable = max(0, $subtotal - $couponDiscount);
         $max = $this->calc->maxUsable($balance, $payable);
         $use = min(max(0, $usePoints), $max);
+        // أقل من الحد الأدنى لا يُستبدل (نفس apply)، فلا يُحسب خصم لن يحصل
+        if (! $settings->enabled() || $use < $settings->minRedeem()) {
+            $use = 0;
+        }
 
         return [
             'enabled' => $settings->enabled(),
@@ -64,6 +68,10 @@ class LoyaltyCheckout
             'spend_per_point' => $settings->spendPerPoint(),
             'min_redeem' => $settings->minRedeem(),
             'will_earn' => $settings->enabled() ? $this->calc->pointsFor($payable - $this->calc->valueOf($use)) : 0,
+            // النقاط التي ستُستبدل فعلاً من use_points (بعد السقف والحد الأدنى): يعرض التطبيق خصمها كما هي
+            'points_used' => $use,
+            // خصم هذه النقاط (قروش): يعرضه التطبيق كما هو بدل أن يحسبه
+            'points_discount' => $this->calc->valueOf($use),
         ];
     }
 }

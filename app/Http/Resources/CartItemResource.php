@@ -33,6 +33,9 @@ class CartItemResource extends JsonResource
             'has_active_deal' => $deal !== null || $unitPrice < $originalUnitPrice,
             'deal_discount_percentage' => $deal?->discount_percentage,
             'subtotal' => $this->subtotal / 100,
+            // يمكن شراؤه الآن؟ وإلا فالسبب بالعربية (نفس رسالة سلة الموقع وإتمام الطلب)
+            'available' => ($reason = $this->resource->unavailableReason()) === null,
+            'unavailable_reason' => $reason,
             'product' => new ProductResource($product),
         ];
     }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ColorContrast;
 use Illuminate\Database\Eloquent\Model;
 
 class Showcase extends Model
@@ -10,14 +11,21 @@ class Showcase extends Model
 
     protected $casts = [
         'gradient_colors' => 'array',
-        'start_date'      => 'date',
-        'end_date'        => 'date',
-        'reviewed_at'     => 'datetime',
-        'amount'          => 'decimal:2',
+        'start_date' => 'date',
+        'end_date' => 'date',
+        'reviewed_at' => 'datetime',
+        'amount' => 'decimal:2',
     ];
 
-    public function slot()   { return $this->belongsTo(ShowcaseSlot::class, 'slot_id'); }
-    public function seller() { return $this->belongsTo(SellerProfile::class, 'seller_id'); }
+    public function slot()
+    {
+        return $this->belongsTo(ShowcaseSlot::class, 'slot_id');
+    }
+
+    public function seller()
+    {
+        return $this->belongsTo(SellerProfile::class, 'seller_id');
+    }
 
     public function products()
     {
@@ -41,14 +49,14 @@ class Showcase extends Model
     /** أقل نسبة تباين بين الخط وألوان التدرج */
     public function contrastRatio(): float
     {
-        return \App\Support\ColorContrast::minRatio($this->textHex(), (array) $this->gradient_colors);
+        return ColorContrast::minRatio($this->textHex(), (array) $this->gradient_colors);
     }
 
     /** العروض الظاهرة للعملاء الآن. */
     public function scopeLive($q)
     {
         return $q->where('status', 'approved')
-            ->whereDoesntHave('seller', fn ($s) => $s->where('status', 'suspended')) // متجر موقوف
+            ->whereHas('seller', fn ($s) => $s->where('status', 'approved')) // لا إعلان لمتجر موقوف أو مرفوض
             ->whereDate('start_date', '<=', today())
             ->whereDate('end_date', '>=', today());
     }

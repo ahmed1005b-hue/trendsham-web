@@ -42,6 +42,7 @@ class RouteGuardTest extends TestCase
         'POST api/v1/questions/{question}/answers' => 'community answers on public questions',
         'POST customer/questions/{question}/answers' => 'community answers on public questions',
         'POST api/v1/questions/{question}/helpful' => 'vote on a public question',
+        'POST customer/questions/{question}/helpful' => 'vote on a public question',
         'POST api/v1/stores/{sellerProfile}/follow' => 'public store',
         'POST store/{sellerProfile}/follow' => 'public store',
         'POST api/v1/stores/{sellerProfile}/conversations' => "starts the caller's own conversation",

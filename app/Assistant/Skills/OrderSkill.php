@@ -23,7 +23,7 @@ class OrderSkill
         $number = self::orderNumber($ctx->message);
         $orders = Order::where('user_id', $ctx->user->id)
             ->when($number, fn ($q) => $q->where('order_number', $number))
-            ->with('shipment')->latest()->limit(3)->get();
+            ->with('shipments')->latest()->limit(3)->get();
 
         if ($orders->isEmpty()) {
             return new AssistantReply(
@@ -34,8 +34,10 @@ class OrderSkill
 
         $lines = $orders->map(function (Order $o) {
             $line = "• {$o->order_number}: {$o->statusLabel()} — ".number_format($o->total / 100).' ل.س — '.$o->created_at?->format('Y-m-d');
-            if ($o->shipment?->tracking_number) {
-                $line .= " — رقم التتبع: {$o->shipment->tracking_number}";
+            // طرد لكل متجر: نعرض أرقام تتبع كل الطرود
+            $tracking = $o->shipments->pluck('tracking_number')->filter()->implode('، ');
+            if ($tracking !== '') {
+                $line .= " — رقم التتبع: {$tracking}";
             }
 
             return $line;

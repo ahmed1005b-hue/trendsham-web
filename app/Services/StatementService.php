@@ -13,6 +13,8 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Mpdf\Mpdf;
+use Mpdf\Output\Destination;
 
 class StatementService
 {
@@ -22,7 +24,7 @@ class StatementService
     public function generate(User $seller, Carbon $from, Carbon $to, int $adminId): SellerStatement
     {
         $from = $from->copy()->startOfDay();
-        $to   = $to->copy()->endOfDay();
+        $to = $to->copy()->endOfDay();
 
         abort_if($from->gt($to), 422, 'تاريخ البداية بعد تاريخ النهاية.');
         abort_if($from->diffInDays($to) > 366, 422, 'الحد الأقصى لفترة الكشف سنة واحدة.');
@@ -41,16 +43,16 @@ class StatementService
 
             $entries = (clone $base)->whereBetween('posted_at', [$from, $to])->orderBy('id')->get();
 
-            $totalDebit  = round((float) $entries->sum('debit'), 2);
+            $totalDebit = round((float) $entries->sum('debit'), 2);
             $totalCredit = round((float) $entries->sum('credit'), 2);
-            $closing     = $entries->isEmpty() ? $opening : (float) $entries->last()->balance_after;
+            $closing = $entries->isEmpty() ? $opening : (float) $entries->last()->balance_after;
 
             // فحص سلامة: الافتتاحي + الدائن - المدين = الختامي
             if (abs(round($opening + $totalCredit - $totalDebit, 2) - round($closing, 2)) > 0.009) {
                 throw new \RuntimeException('عدم اتساق في الدفتر لهذا البائع. شغّل ledger:reconcile.');
             }
 
-            $totals = $entries->groupBy('entry_type')->map(fn($g) => [
+            $totals = $entries->groupBy('entry_type')->map(fn ($g) => [
                 'debit' => round((float) $g->sum('debit'), 2),
                 'credit' => round((float) $g->sum('credit'), 2),
                 'count' => $g->count(),
@@ -61,11 +63,14 @@ class StatementService
                 $from->toDateString(),
                 $to->toDateString(),
                 $opening,
-                $entries->map(fn($e) => [$e->id, (string) $e->debit, (string) $e->credit, (string) $e->balance_after])->all(),
+                $entries->map(fn ($e) => [$e->id, (string) $e->debit, (string) $e->credit, (string) $e->balance_after])->all(),
             ]));
 
-            $seq = SellerStatement::where('seller_id', $seller->id)->whereDate('period_from', $from)->count() + 1;
-            $number = sprintf('ST-%s-%d-%03d', $from->format('Ym'), $seller->id, $seq);
+            // الرقم يحمل الشهر فقط: التسلسل من أكبر رقم بنفس البادئة (كشفان يبدآن بيومين مختلفين في نفس الشهر لا يتصادمان)
+            $prefix = sprintf('ST-%s-%d-', $from->format('Ym'), $seller->id);
+            $seq = (int) SellerStatement::where('number', 'like', $prefix.'%')->pluck('number')
+                ->map(fn ($existing) => (int) substr($existing, strlen($prefix)))->max() + 1;
+            $number = sprintf('%s%03d', $prefix, $seq);
 
             // الكشوف السابقة لنفس الفترة تصبح "مستبدلة"
             SellerStatement::where('seller_id', $seller->id)
@@ -75,7 +80,7 @@ class StatementService
             $data = [
                 'number' => $number,
                 'seller' => $seller,
-                'storeName' => $seller->sellerProfile?->store_name ?? $seller->first_name . ' ' . $seller->last_name,
+                'storeName' => $seller->sellerProfile?->store_name ?? $seller->first_name.' '.$seller->last_name,
                 'from' => $from,
                 'to' => $to,
                 'opening' => $opening,
@@ -94,7 +99,7 @@ class StatementService
             $code = $registry->newCode();
             $data['verify'] = DocumentRegistry::stamp($code);
 
-            $pdf  = $this->renderPdf($data);
+            $pdf = $this->renderPdf($data);
             $path = "statements/{$seller->id}/{$number}.pdf"; // مسار خاص بكل بائع
             Storage::disk('local')->put($path, $pdf);         // قرص خاص غير عام
 
@@ -129,7 +134,7 @@ class StatementService
 
         $html = view('accounting.statement', $data)->render();
 
-        $mpdf = new \Mpdf\Mpdf([
+        $mpdf = new Mpdf([
             'mode' => 'utf-8',
             'format' => 'A4',
             'directionality' => 'rtl',
@@ -143,14 +148,14 @@ class StatementService
             'tempDir' => $tmp,
         ]);
 
-        $mpdf->SetTitle('كشف حساب ' . $data['number']);
+        $mpdf->SetTitle('كشف حساب '.$data['number']);
         $mpdf->SetAuthor('تريندشام');
         $mpdf->SetHTMLFooter(
             '<div style="text-align:center;font-size:9px;color:#777;">'
-                . $data['number'] . ' &nbsp;|&nbsp; صفحة {PAGENO} من {nbpg}</div>'
+                .$data['number'].' &nbsp;|&nbsp; صفحة {PAGENO} من {nbpg}</div>'
         );
         $mpdf->WriteHTML($html);
 
-        return $mpdf->Output('', \Mpdf\Output\Destination::STRING_RETURN);
+        return $mpdf->Output('', Destination::STRING_RETURN);
     }
 }

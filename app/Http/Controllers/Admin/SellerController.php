@@ -55,6 +55,15 @@ class SellerController extends Controller
         return back()->with('success', 'تم رفض طلب الموظف.');
     }
 
+    /** يُخرج المدير موظفاً معتمداً من الفريق: يُوقف حسابه ويُخرجه من كل أجهزته. */
+    public function removeEmployee(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($user->isEmployee() && $user->employee_status === 'approved', 404);
+        $user->removeFromTeam($request->user());
+
+        return back()->with('success', __('أُخرج :name من الفريق وأُوقف حسابه.', ['name' => $user->name]));
+    }
+
     public function index()
     {
         return view('admin.sellers.index', [

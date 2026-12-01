@@ -51,15 +51,14 @@ class OrderController extends Controller
     }
 
     /**
-     * نفس قواعد لوحة المدير في الموقع (StaffOrderStatusChanger): الطرود تتبع الطلب عبر ParcelService،
-     * ورقم التتبع يُكتب على الطرود المفتوحة فقط (كان يُكتب على أول طرد مباشرة فيعيد فتح طرد ملغى).
+     * نفس قواعد لوحة المدير في الموقع (StaffOrderStatusChanger): الطرود تتبع الطلب عبر ParcelService.
+     * رقم التتبع لكل طرد وحده من /shipments/{id}، لا من حالة الطلب (كان يُنسخ رقم الطرد الأول على كل الطرود).
      */
     public function updateStatus(Request $request, Order $order, StaffOrderStatusChanger $changer): OrderResource|JsonResponse
     {
         $validated = $request->validate([
             'status' => ['required', Rule::in(StaffOrderStatusChanger::STATUSES)],
             'reason' => ['nullable', 'required_if:status,cancelled', 'string', 'max:500'],
-            'tracking_number' => ['sometimes', 'nullable', 'string', 'max:255'],
         ], [
             'status.in' => __('الدفع يُؤكَّد من زر «تم الدفع»، لا من حالة الطلب.'),
             'reason.required_if' => __('اكتب سبب الإلغاء.'),
@@ -69,10 +68,6 @@ class OrderController extends Controller
             $changer->change($request->user(), $order, $validated['status'], $validated['reason'] ?? null);
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
-        }
-
-        if (filled($validated['tracking_number'] ?? null)) {
-            $order->shipments()->open()->update(['tracking_number' => $validated['tracking_number']]);
         }
 
         return (new OrderResource($order->fresh(['items.vendor', 'payment', 'shipments.shippingCompany', 'shipments.seller', 'user'])))->forStaff();

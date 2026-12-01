@@ -5,14 +5,12 @@ namespace App\Http\Controllers\Api\Seller;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\SellerProfileResource;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Showcase;
 use App\Services\ImageUploadService;
 use App\Services\SellerAnalyticsService;
 use App\Services\StorefrontAttribution;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -40,24 +38,22 @@ class DashboardController extends Controller
 
         $wallet = $vendor->walletOrCreate();
 
-        // عناصر طلبات هذا البائع (منضمة بالطلب ليستثني الملغاة)
-        $items = OrderItem::query()->releasedToSellers()
-            ->select('order_items.*')
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->where('order_items.vendor_id', $vendor->id)
-            ->where('orders.status', '!=', 'cancelled');
+        // المبيعات بقاعدة واحدة مع التحليلات والتطبيق (SellerAnalyticsService): لا طلب ملغى ولا طرد ملغى،
+        // بعد كوبون البائع والمرتجعات
+        $analytics = app(SellerAnalyticsService::class);
+        $totals = $analytics->dashboardTotals($vendor);
 
         // ===== إجماليات =====
-        $totalSales = (int) $items->clone()->sum('order_items.subtotal');
-        $ordersCount = (int) $items->clone()->distinct('order_id')->count('order_id');
-        $commissionAmount = (int) $items->clone()->sum('order_items.commission_amount');
+        $totalSales = $totals['sales'];
+        $ordersCount = $totals['orders'];
+        $commissionAmount = $totals['commission'];
         $netProfit = $totalSales - $commissionAmount;
-        $itemsCount = (int) $items->clone()->sum('order_items.quantity');
+        $itemsCount = $totals['items'];
 
-        // ===== مبيعات آخر 12 شهرًا (للمخطط الشهري) =====
-        $monthlySales = $this->salesSeries($vendor->id, now()->startOfMonth()->subMonths(11), now()->endOfMonth(), 'month');
-        // ===== مبيعات آخر 14 يومًا (للمخطط الأسبوعي) =====
-        $weeklySales = $this->salesSeries($vendor->id, now()->subDays(13)->startOfDay(), now()->endOfDay(), 'day');
+        // ===== مبيعات آخر 12 شهرًا =====
+        $monthlySales = $analytics->salesSeries($vendor->id, now()->startOfMonth()->subMonths(11), now()->endOfMonth(), 'month');
+        // ===== مبيعات آخر 14 يومًا =====
+        $weeklySales = $analytics->salesSeries($vendor->id, now()->subDays(13)->startOfDay(), now()->endOfDay(), 'day');
 
         // نمو الشهر الحالي مقارنة بالشهر الماضي (%)
         $thisMonth = $monthlySales[count($monthlySales) - 1]['total'] ?? 0;
@@ -65,41 +61,7 @@ class DashboardController extends Controller
         $monthlyGrowth = $lastMonth > 0 ? round((($thisMonth - $lastMonth) / $lastMonth) * 100) : null;
 
         // ===== أفضل المنتجات (بالمبيعات) =====
-        $topProducts = Product::query()
-            ->select([
-                'products.id',
-                'products.slug',
-                'products.name',
-                'products.price',
-            ])
-            ->leftJoin('order_items', 'order_items.product_id', '=', 'products.id')
-            ->leftJoin('orders', 'orders.id', '=', 'order_items.order_id')
-            ->where('products.vendor_id', $vendor->id)
-            ->where(function ($query) {
-                $query->whereNull('orders.id')
-                    ->orWhere('orders.status', '!=', 'cancelled');
-            })
-            ->groupBy(
-                'products.id',
-                'products.slug',
-                'products.name',
-                'products.price',
-            )
-            ->selectRaw('COALESCE(SUM(order_items.quantity), 0) as sold_count')
-            ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as revenue')
-            ->orderByDesc('sold_count')
-            ->limit(5)
-            ->with('primaryImage')
-            ->get()
-            ->map(fn ($p) => [
-                'id' => $p->id,
-                'slug' => $p->slug,
-                'name' => $p->name,
-                'price' => $p->price / 100,
-                'image' => $p->primaryImage ? asset('storage/'.$p->primaryImage->path) : null,
-                'sold_count' => (int) $p->sold_count,
-                'revenue' => $p->revenue / 100,
-            ]);
+        $topProducts = $analytics->topSellingProducts($vendor);
 
         $storeMetrics = app(StorefrontAttribution::class)->dashboardMetrics($vendor->id);
 
@@ -175,47 +137,6 @@ class DashboardController extends Controller
         ]);
     }
 
-    /**
-     * سلسلة مبيعات موحدة: تجميع عناصر طلبات البائع بفاصل يومي أو شهري.
-     */
-    private function salesSeries(int $vendorId, Carbon $start, Carbon $end, string $interval): array
-    {
-        $rows = OrderItem::query()->releasedToSellers()
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->where('order_items.vendor_id', $vendorId)
-            ->where('orders.status', '!=', 'cancelled')
-            ->whereBetween('order_items.created_at', [$start, $end])
-            ->selectRaw(
-                $interval === 'month'
-                    ? "DATE_FORMAT(order_items.created_at, '%Y-%m') as bucket, COALESCE(SUM(order_items.subtotal), 0) as total"
-                    : 'DATE(order_items.created_at) as bucket, COALESCE(SUM(order_items.subtotal), 0) as total'
-            )
-            ->groupBy('bucket')
-            ->pluck('total', 'bucket');
-
-        $series = [];
-        $cursor = $interval === 'month'
-            ? $start->copy()->startOfMonth()
-            : $start->copy()->startOfDay();
-
-        while ($cursor <= $end) {
-            $key = $interval === 'month'
-                ? $cursor->format('Y-m')
-                : $cursor->format('Y-m-d');
-            $series[] = [
-                'date' => $key,
-                'total' => isset($rows[$key]) ? $rows[$key] / 100 : 0,
-            ];
-            if ($interval === 'month') {
-                $cursor->addMonth();
-            } else {
-                $cursor->addDay();
-            }
-        }
-
-        return $series;
-    }
-
     public function updateStore(Request $request)
     {
         $vendor = $request->user()->sellerProfile;
@@ -261,7 +182,7 @@ class DashboardController extends Controller
             'dropoff_center_id' => ['sometimes', 'nullable', Rule::exists('shipping_centers', 'id')->where('is_active', true)],
             'courier_pickup' => ['sometimes', 'boolean'],
             'return_policy' => ['nullable', 'string', 'max:4000'],
-            'commercial_register' => ['nullable', 'string'],
+            'commercial_register' => ['nullable', 'string', 'max:255'],
             'store_logo' => ImageUploadService::validationRules(false),
             'store_banner' => ImageUploadService::validationRules(false),
         ]);

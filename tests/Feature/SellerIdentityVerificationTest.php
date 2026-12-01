@@ -59,7 +59,7 @@ class SellerIdentityVerificationTest extends TestCase
     {
         // طلب قديم معلّق بنوع «بائع»: يُنشأ حساب عميل فقط (فتح المتاجر بدعوة من الإدارة)
         $phone = '+963900001234';
-        Cache::put('pending_registration:'.$phone, [
+        Cache::put('pending_registration:old-seller-request', [
             'account_type' => 'seller',
             'first_name' => 'Seller',
             'last_name' => 'Test',
@@ -78,6 +78,7 @@ class SellerIdentityVerificationTest extends TestCase
         ]);
 
         $this->post('/api/v1/auth/register/verify', [
+            'registration_id' => 'old-seller-request',
             'phone' => $phone,
             'code' => '123456',
         ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('user.role', 'customer');
@@ -142,8 +143,9 @@ class SellerIdentityVerificationTest extends TestCase
             'store_name' => 'ط¨ط§ط¦ط¹ ظ‚ط¯ظٹظ…',
             'status' => 'approved',
         ]);
-        $this->postJson("/api/v1/admin/sellers/{$legacyApproved->id}/approve")->assertOk();
-        $this->assertSame('approved', $legacyApproved->fresh()->status);
+        // نفس قاعدة الموقع: لا «هوية موثّقة» دون وثيقة محفوظة، ولو كان البائع قديماً مقبولاً
+        $this->postJson("/api/v1/admin/sellers/{$legacyApproved->id}/approve")->assertStatus(422);
+        $this->assertNull($legacyApproved->fresh()->identity_verified_at);
     }
 
     public function test_admin_rejection_keeps_reason_and_identity_resubmission_returns_to_pending(): void

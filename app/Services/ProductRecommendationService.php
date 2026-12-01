@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Product;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
 
 class ProductRecommendationService
 {
@@ -13,7 +12,9 @@ class ProductRecommendationService
         $similar = Product::publiclyVisible()
             ->where('category_id', $product->category_id)
             ->whereKeyNot($product->id)
-            ->with(['primaryImage', 'category', 'vendor'])
+            ->with(['primaryImage', 'category', 'vendor', 'activeDailyDeal'])
+            ->withCount('reviews')
+            ->withAvg('reviews', 'rating')
             ->withSum([
                 'orderItems as sales_quantity' => fn (Builder $query) => $query->whereHas(
                     'order',
@@ -28,7 +29,9 @@ class ProductRecommendationService
         $excludeIds = $similar->pluck('id')->push($product->id)->all();
         $popular = Product::publiclyVisible()
             ->whereNotIn('id', $excludeIds)
-            ->with(['primaryImage', 'category', 'vendor'])
+            ->with(['primaryImage', 'category', 'vendor', 'activeDailyDeal'])
+            ->withCount('reviews')
+            ->withAvg('reviews', 'rating')
             ->withSum([
                 'orderItems as sales_quantity' => fn (Builder $query) => $query->whereHas(
                     'order',

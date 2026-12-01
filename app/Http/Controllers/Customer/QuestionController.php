@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
 use App\Models\Product;
 use App\Models\ProductQuestion;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -35,11 +36,20 @@ class QuestionController extends Controller
                 'product_question',
                 "سؤال جديد على: {$product->name}",
                 mb_substr($validated['question'], 0, 120),
-                null,
+                route('seller.questions.index'),
             );
         }
 
         return back()->with('success', 'تم إرسال سؤالك بنجاح!');
+    }
+
+    /** صوت «مفيد» على سؤال (نفس زر التطبيق). */
+    public function helpful(Request $request, ProductQuestion $question): RedirectResponse
+    {
+        abort_unless($question->product?->isLive(), 404);
+        $question->toggleHelpfulFor($request->user());
+
+        return back();
     }
 
     /**
@@ -72,7 +82,7 @@ class QuestionController extends Controller
                 'product_question_answer',
                 "{$from} أجاب على سؤالك",
                 mb_substr($validated['answer'], 0, 120),
-                null,
+                route('products.show', $question->product),
             );
         }
 

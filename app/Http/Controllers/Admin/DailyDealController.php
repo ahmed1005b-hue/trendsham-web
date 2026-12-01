@@ -25,15 +25,9 @@ class DailyDealController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'product_id' => ['required', 'exists:products,id,deleted_at,NULL'],
-            'discount_percentage' => ['required', 'numeric', 'min:1', 'max:90'],
-            'special_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
-            'starts_at' => ['required', 'date'],
-            'ends_at' => ['required', 'date', 'after:starts_at'],
-            'max_quantity' => ['nullable', 'integer', 'min:0'],
-        ]);
+        $validated = $request->validate(DailyDeal::rules($request), DailyDeal::ruleMessages());
         $validated['special_price'] = $request->filled('special_price') ? $validated['special_price'] : null;
+        DailyDeal::ensureNoOverlap((int) $validated['product_id'], $validated['starts_at'], $validated['ends_at']);
 
         DailyDeal::create($validated);
 
@@ -50,16 +44,11 @@ class DailyDealController extends Controller
 
     public function update(Request $request, DailyDeal $deal)
     {
-        $validated = $request->validate([
-            'product_id' => ['required', 'exists:products,id,deleted_at,NULL'],
-            'discount_percentage' => ['required', 'numeric', 'min:1', 'max:90'],
-            'special_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
-            'starts_at' => ['required', 'date'],
-            'ends_at' => ['required', 'date', 'after:starts_at'],
-            'max_quantity' => ['nullable', 'integer', 'min:0'],
+        $validated = $request->validate(DailyDeal::rules($request) + [
             'is_active' => ['sometimes', 'boolean'],
-        ]);
+        ], DailyDeal::ruleMessages());
         $validated['special_price'] = $request->filled('special_price') ? $validated['special_price'] : null;
+        DailyDeal::ensureNoOverlap((int) $validated['product_id'], $validated['starts_at'], $validated['ends_at'], $deal->id);
 
         $deal->update($validated);
 

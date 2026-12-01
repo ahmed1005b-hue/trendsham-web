@@ -86,6 +86,15 @@ class SellerController extends Controller
         return response()->json(['message' => 'تم رفض طلب الموظف.']);
     }
 
+    /** يُخرج المدير موظفاً معتمداً من الفريق: يُوقف حسابه ويُخرجه من كل أجهزته. */
+    public function removeEmployee(Request $request, User $user): JsonResponse
+    {
+        abort_unless($user->isEmployee() && $user->employee_status === 'approved', 404);
+        $user->removeFromTeam($request->user());
+
+        return response()->json(['message' => __('أُخرج :name من الفريق وأُوقف حسابه.', ['name' => $user->name])]);
+    }
+
     public function index(Request $request)
     {
         $status = $request->get('status', 'pending');
@@ -122,11 +131,11 @@ class SellerController extends Controller
 
     public function approve(SellerProfile $sellerProfile)
     {
-        // البائعون المقبولون سابقاً (قبل نظام التحقق من الهوية) يمكن اعتمادهم دون وثيقة.
-        $legacyApproved = $sellerProfile->status === 'approved' && ! filled($sellerProfile->identity_verified_at);
+        abort_if($sellerProfile->isSuspended(), 409, __('المتجر موقوف. أعد تفعيله أولاً من صفحة البائعين، ثم راجع هويته.'));
+        // نفس قاعدة الموقع: لا «هوية موثّقة» دون وثيقة محفوظة فعلاً (ولا استثناء للبائعين القدامى)
         $hasDocument = $sellerProfile->identity_document_path
             && Storage::disk('identity_documents')->exists($sellerProfile->identity_document_path);
-        abort_unless(($legacyApproved || $hasDocument), 422, 'يجب استلام وثيقة هوية صالحة قبل اعتماد الهوية/المتجر.');
+        abort_if(! $hasDocument, 422, __('يجب استلام وثيقة هوية صالحة قبل اعتماد المتجر/الهوية.'));
 
         $internalNote = request()->input('internal_note');
         $previousStatus = $sellerProfile->status;
@@ -150,7 +159,7 @@ class SellerController extends Controller
             'seller_approved',
             'تم اعتماد هوية متجرك!',
             'تمت مراجعة الهوية واعتماد متجرك. يمكنك المتابعة بالبيع بثقة أكبر أمام العملاء.',
-            null
+            route('seller.dashboard')
         );
 
         return new SellerProfileResource($sellerProfile->fresh());
@@ -178,6 +187,7 @@ class SellerController extends Controller
 
     public function reject(Request $request, SellerProfile $sellerProfile)
     {
+        abort_if($sellerProfile->isSuspended(), 409, __('المتجر موقوف. أعد تفعيله أولاً من صفحة البائعين، ثم راجع هويته.'));
         $validated = $request->validate([
             'reason' => ['nullable', 'string', 'max:255'],
             'reason_code' => ['nullable', 'string', 'max:64'],
@@ -219,7 +229,7 @@ class SellerController extends Controller
             'seller_rejected',
             'مطلوب إعادة إرسال وثيقة هوية المتجر',
             $reason.' يرجى رفع وثيقة واضحة من صفحة التحقق.',
-            null
+            route('seller.identity-verification.create')
         );
 
         return new SellerProfileResource($sellerProfile->fresh());

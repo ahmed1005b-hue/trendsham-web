@@ -30,7 +30,12 @@ class DailyDealQuota
             if ($item->original_unit_price === null || (int) $item->unit_price >= (int) $item->original_unit_price) {
                 continue;
             }
-            $deal = DailyDeal::where('product_id', $item->product_id)->active()->lockForUpdate()->first();
+            // نفس العرض الذي حدد السعر (Product::activeDailyDeal: الأحدث بين القائمة غير النافدة)،
+            // وإن نفدت كل العروض نأخذ الأحدث فيُرفض الطلب لنفاد الكمية بدل بيعه بسعر عرض بلا حجز.
+            $deal = DailyDeal::where('product_id', $item->product_id)->active()
+                ->orderByRaw('(max_quantity > 0 AND sold_quantity >= max_quantity)')
+                ->orderByDesc('id')
+                ->lockForUpdate()->first();
             if (! $deal) {
                 continue;
             }

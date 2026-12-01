@@ -35,7 +35,8 @@
                     <tbody>
                         @foreach ($items as $item)
                             @php($hasDeal = ($item->product->effective_price ?? $item->product->price) < $item->product->price)
-                            <tr>
+                            @php($unavailableReason = $item->unavailableReason())
+                            <tr @class(['table-warning' => $unavailableReason]) data-cart-item="{{ $item->id }}">
                                 <td class="d-flex align-items-center gap-2">
                                     @if ($item->product->primaryImage)
                                         <img src="{{ $item->product->primaryImage->thumb_url }}" alt="{{ $item->product->name }}" width="44" height="44" class="rounded" style="object-fit:cover;">
@@ -53,8 +54,8 @@
                                                 @endif
                                             </div>
                                         @endif
-                                        @if (! $item->variant && $item->product->variants()->where('is_active', true)->exists())
-                                            <div class="small text-danger mt-1">لم يتم اختيار اللون/المقاس — احذف المنتج وأعد إضافته بعد الاختيار.</div>
+                                        @if ($unavailableReason)
+                                            <div class="small text-danger fw-semibold mt-1"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ __('غير متاح للشراء: :reason', ['reason' => $unavailableReason]) }}</div>
                                         @endif
                                         @if ($item->product->short_description)
                                             <div class="text-muted small" style="max-width:320px;">{{ \Illuminate\Support\Str::limit($item->product->short_description, 90) }}</div>

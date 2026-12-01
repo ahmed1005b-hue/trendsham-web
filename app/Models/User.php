@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Loyalty\Models\LoyaltyAccount;
+use App\Services\AccountClosureService;
 use App\Services\StaffActivityLog;
 use App\Support\Phone;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -17,6 +18,16 @@ class User extends Authenticatable implements HasLocalePreference
     use HasApiTokens, HasFactory, Notifiable;
 
     public const LOCALES = ['ar', 'en', 'tr'];
+
+    /** بريد جديد غير مؤكَّد: تأكيد البريد القديم لا ينتقل إليه. */
+    protected static function booted(): void
+    {
+        static::saving(function (User $user): void {
+            if ($user->exists && $user->isDirty('email') && ! $user->isDirty('email_verified_at')) {
+                $user->email_verified_at = null;
+            }
+        });
+    }
 
     /** لغة ما يُرسل للمستخدم في الخلفية (إشعارات، رسائل، بريد). Laravel يستخدمها للبريد تلقائياً. */
     public function preferredLocale(): string
@@ -251,6 +262,18 @@ class User extends Authenticatable implements HasLocalePreference
             'name' => $this->name,
             'sections' => implode(',', $sections),
         ]);
+    }
+
+    /**
+     * يُخرج المدير موظفاً معتمداً من الفريق: يُوقف حسابه ويُخرجه من كل أجهزته.
+     * جلسة «وضع الدعم» المفتوحة يغلقها GuardSupportAccess مع طلبه التالي لأنه لم يعد في الفريق.
+     */
+    public function removeFromTeam(User $admin): void
+    {
+        $this->forceFill(['employee_status' => 'rejected', 'status' => 'suspended'])->save();
+        app(AccountClosureService::class)->signOutEverywhere($this);
+
+        app(StaffActivityLog::class)->record($admin, 'team.remove', $this, ['name' => $this->name]);
     }
 
     /** هل يعمل في هذا القسم؟ المدير يعمل في كل الأقسام. */

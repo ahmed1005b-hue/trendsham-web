@@ -61,20 +61,16 @@ class StorefrontAttribution
             ->where('seller_profile_id', $sellerProfileId)
             ->whereHas('orderItems', fn ($query) => $query
                 ->where('vendor_id', $sellerProfileId)
-                ->whereHas(
-                    'order',
-                    fn ($orders) => $orders->where('status', '!=', 'cancelled')->releasedToSellers()
-                ));
+                ->countedAsSale());
 
         $visitCount = (int) $visits->count();
         $convertedCount = (int) $convertingVisits->count();
-        $attributedOrders = (int) OrderItem::query()->releasedToSellers()
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+        // نفس قاعدة المبيعات: لا طلب ملغى ولا طرد متجر ملغى/مرفوض (OrderItem::countedAsSale)
+        $attributedOrders = (int) OrderItem::query()->countedAsSale()
             ->where('order_items.vendor_id', $sellerProfileId)
             ->whereNotNull('order_items.storefront_visit_id')
-            ->where('orders.status', '!=', 'cancelled')
             ->distinct()
-            ->count('orders.id');
+            ->count('order_items.order_id');
 
         return [
             'total_views' => $visitCount,

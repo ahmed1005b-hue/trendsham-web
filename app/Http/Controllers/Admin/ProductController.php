@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
 use App\Models\Category;
 use App\Models\Product;
-use App\Services\ProductVariantSync;
 use App\Services\StaffActivityLog;
+use App\Services\StaffProductEditor;
 use Illuminate\Http\Request;
 
 class ProductController extends Controller
@@ -41,34 +41,9 @@ class ProductController extends Controller
         ]);
     }
 
-    public function update(Request $request, Product $product)
+    public function update(Request $request, Product $product, StaffProductEditor $editor)
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'category_id' => ['required', 'exists:categories,id,deleted_at,NULL'],
-            ...Product::priceRules($request),
-            'stock_quantity' => ['required', 'integer', 'min:0'],
-        ], Product::priceMessages());
-
-        $product->update([
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            'category_id' => $validated['category_id'],
-            'price' => (int) round($validated['price'] * 100),
-            'compare_at_price' => isset($validated['compare_at_price'])
-                ? (int) round($validated['compare_at_price'] * 100)
-                : null,
-        ]);
-
-        // الكمية: ما غيّره الموظف فقط، فلا يرجّع الحفظ كمية بيعت أثناء فتح الصفحة
-        app(ProductVariantSync::class)->applyStockEdit(
-            $product, (int) $validated['stock_quantity'], ProductVariantSync::snapshot($request)['product'], 'تعديل من فريق المنصة',
-        );
-
-        // منتج له ألوان/مقاسات: مخزونه = مجموعها (الكمية تُعدَّل لكل لون/مقاس من البائع)
-        app(ProductVariantSync::class)->syncProductStock($product);
-        app(StaffActivityLog::class)->product($request->user(), 'product.update', $product);
+        $editor->update($request, $product, $editor->validate($request));
 
         return redirect()->route('employee.products.index')->with('success', 'تم تحديث المنتج.');
     }

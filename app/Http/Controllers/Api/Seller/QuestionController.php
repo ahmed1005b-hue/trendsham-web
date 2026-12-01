@@ -63,7 +63,7 @@ class QuestionController extends Controller
             'product_question_answer',
             'البائع أجاب على سؤالك',
             mb_substr($validated['answer'], 0, 120),
-            null,
+            route('products.show', $question->product),
         );
 
         return response()->json([

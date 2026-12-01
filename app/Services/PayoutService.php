@@ -366,15 +366,32 @@ class PayoutService
     {
         return match ($r->status) {
             'paid' => $this->markPaid($w, $r->reference ?: 'BANK', null, $admin, $r->raw),
-            'processing' => tap($w)->update([
+            'processing' => $this->markProcessing($w, $r),
+            'failed' => $this->markFailed($w, $r->message ?: 'رفض البنك الحوالة.', $admin, $r->raw),
+            default => $w,
+        };
+    }
+
+    /**
+     * البنك قبل الحوالة وهي قيد التنفيذ: تحت القفل ومن «موافق عليه» فقط،
+     * فلا يكتب فوق «مدفوع» وصل من webhook البنك في نفس اللحظة.
+     */
+    private function markProcessing(WithdrawalRequest $w, PayoutResult $r): WithdrawalRequest
+    {
+        DB::transaction(function () use ($w, $r) {
+            $locked = WithdrawalRequest::whereKey($w->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'approved') {
+                return;
+            }
+            $locked->update([
                 'status' => 'processing',
                 'transfer_reference' => $r->reference,
                 'gateway_payload' => $r->raw,
                 'failure_reason' => null,
-            ]),
-            'failed' => $this->markFailed($w, $r->message ?: 'رفض البنك الحوالة.', $admin, $r->raw),
-            default => $w,
-        };
+            ]);
+        });
+
+        return $w->refresh();
     }
 
     /** تأكيد وصول المال: رقم الحوالة إلزامي، والإيصال اختياري. */

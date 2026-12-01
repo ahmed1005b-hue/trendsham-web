@@ -136,6 +136,65 @@ class LoyaltyLedger
         return $redeem ? $this->restoreAllocations($redeem) : 0;
     }
 
+    /**
+     * إلغاء طرد ترك خصم النقاط أكبر مما بقي في الطلب: يعود الفائض لدفعاته الأصلية.
+     * يُنقص التوزيع نفسه، فإلغاء الطلب كله لاحقاً لا يعيد هذه النقاط مرة ثانية. آمن للتكرار.
+     */
+    public function restorePartOfRedeemed(Order $order, int $points, string $onceKey): int
+    {
+        $redeem = Tx::where('type', Tx::REDEEM_CHECKOUT)->where('order_id', $order->id)->first();
+        if (! $redeem || $points <= 0) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($redeem, $points, $onceKey) {
+            $acct = $this->lockAccount($redeem->user_id);
+            if (Tx::where('once_key', $onceKey)->exists()) {
+                return 0;
+            }
+
+            $live = 0;
+            $expired = 0;
+            $need = $points;
+            foreach (LoyaltyAllocation::where('debit_transaction_id', $redeem->id)->orderByDesc('id')->get() as $alloc) {
+                $take = min($need, (int) $alloc->points);
+                if ($take <= 0) {
+                    continue;
+                }
+                $lot = Tx::whereKey($alloc->lot_transaction_id)->lockForUpdate()->first();
+                if ($lot && $lot->expires_at && $lot->expires_at->isFuture()) {
+                    $lot->increment('remaining', $take);
+                    $live += $take;
+                } else {
+                    $expired += $take;
+                }
+                $alloc->decrement('points', $take);
+                $need -= $take;
+                if ($need === 0) {
+                    break;
+                }
+            }
+            $total = $live + $expired;
+            if ($total === 0) {
+                return 0;
+            }
+
+            Tx::create([
+                'user_id' => $redeem->user_id, 'type' => Tx::RESTORE, 'points' => $total, 'remaining' => 0,
+                'order_id' => $redeem->order_id, 'once_key' => $onceKey,
+            ]);
+            if ($expired > 0) {
+                Tx::create(['user_id' => $redeem->user_id, 'type' => Tx::EXPIRE, 'points' => -$expired,
+                    'reason' => 'نقاط أُعيدت بعد انتهاء صلاحيتها']);
+            }
+
+            $acct->balance += $live;
+            $acct->save();
+
+            return $live;
+        });
+    }
+
     public function assertCanRedeem(User $user, int $points): void
     {
         if (! $this->settings->enabled()) {

@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -26,6 +27,12 @@ return new class extends Migration
 
         Schema::table('users', function (Blueprint $table) {
             $table->dropColumn('employee_status');
+        });
+
+        // القائمة القديمة لا تعرف «موظف»: يصير حسابه حساب عميل بلا صلاحيات بدل أن يفشل الرجوع
+        DB::table('users')->whereNotIn('role', ['admin', 'seller', 'customer'])->update(['role' => 'customer']);
+        Schema::table('users', function (Blueprint $table) {
+            $table->enum('role', ['admin', 'seller', 'customer'])->default('customer')->change();
         });
     }
 };

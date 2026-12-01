@@ -55,6 +55,7 @@ use App\Http\Controllers\Customer\ReferralController;
 use App\Http\Controllers\Customer\ReturnController as CustomerReturnController;
 use App\Http\Controllers\Customer\ReviewController;
 use App\Http\Controllers\Customer\SellerApplicationController;
+use App\Http\Controllers\Customer\StoreRatingController as CustomerStoreRatingController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\InvoiceController;
@@ -305,6 +306,7 @@ Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('a
     Route::post('/employees/{user}/approve', [AdminSellerController::class, 'approveEmployee'])->name('employees.approve');
     Route::post('/employees/{user}/reject', [AdminSellerController::class, 'rejectEmployee'])->name('employees.reject');
     Route::put('/employees/{user}/permissions', [AdminSellerController::class, 'updateEmployeePermissions'])->name('employees.permissions');
+    Route::post('/employees/{user}/remove', [AdminSellerController::class, 'removeEmployee'])->name('employees.remove');
     Route::get('/staff-activity', [AdminStaffActivityController::class, 'index'])->name('staff-activity.index');
 
     Route::get('/shipping-companies', [AdminShippingCompanyController::class, 'index'])->name('shippingCompanies.index');
@@ -566,10 +568,12 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     Route::post('/favorites/{product}', [FavoriteController::class, 'toggle'])->name('favorites.toggle');
 
     Route::post('/order-items/{orderItem}/review', [ReviewController::class, 'store'])->name('reviews.store');
+    Route::post('/order-items/{orderItem}/store-rating', [CustomerStoreRatingController::class, 'store'])->middleware('throttle:10,1')->name('store-ratings.store');
 
     // ===== الأسئلة والأجوبة على المنتجات (Soru-Cevap) =====
     Route::post('/products/{product}/questions', [CustomerQuestionController::class, 'store'])->name('questions.store');
     Route::post('/questions/{question}/answers', [CustomerQuestionController::class, 'answer'])->name('questions.answer');
+    Route::post('/questions/{question}/helpful', [CustomerQuestionController::class, 'helpful'])->middleware('throttle:30,1')->name('questions.helpful');
     Route::delete('/questions/{question}', [CustomerQuestionController::class, 'destroy'])->name('questions.destroy');
 });
 

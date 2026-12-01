@@ -12,7 +12,7 @@ class Payment extends Model
     protected $casts = [
         'payload' => 'array',
         'paid_at' => 'datetime',
-        'amount'  => 'decimal:2',
+        'amount' => 'integer', // بالوحدة الصغرى (BIGINT)
     ];
 
     public function order()

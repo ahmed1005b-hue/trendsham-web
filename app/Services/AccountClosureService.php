@@ -208,6 +208,8 @@ class AccountClosureService
             $user->favorites()->delete();
             $user->followedStores()->detach();
             $user->customerCards()->delete();
+            // ربط Google/Facebook يبقى وإلا عاد الحساب الممسوح مع كل دخول بنفس الحساب الاجتماعي
+            $user->socialAccounts()->delete();
             DB::table('notifications')->where('user_id', $id)->delete();
             $this->signOutEverywhere($user);
 
@@ -227,6 +229,10 @@ class AccountClosureService
                 'address' => null,
                 'avatar' => null,
                 'phone_verified_at' => null,
+                'email_verified_at' => null,
+                'two_factor_secret' => null,
+                'two_factor_recovery_codes' => null,
+                'two_factor_confirmed_at' => null,
                 'notification_prefs' => null,
                 'status' => 'suspended',
                 'deactivated_at' => $user->deactivated_at ?? now(),

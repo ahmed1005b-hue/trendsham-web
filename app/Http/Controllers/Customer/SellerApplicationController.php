@@ -29,6 +29,10 @@ class SellerApplicationController extends Controller
         abort_if($request->user()?->role === 'admin', 403, 'حساب المدير مخصص لمراجعة طلبات البائعين واعتمادها، وليس لتقديم طلب تحقق كبائع.');
         $profile = $request->user()->sellerProfile;
         abort_unless($profile || $request->user()->role === 'seller', 403, __('فتح المتاجر على تريندشام بدعوة من الإدارة فقط.'));
+        // المتجر الموقوف لا يخرج من الإيقاف بإعادة التوثيق: الإدارة وحدها تعيد تفعيله
+        if ($profile?->isSuspended()) {
+            return back()->withErrors(['identity_document' => __('متجرك موقوف من الإدارة، فلا يمكن إرسال وثيقة هوية الآن. تواصل مع الدعم لإعادة تفعيله.')]);
+        }
         $previousStatus = $profile?->status;
         $approvedLegacy = $profile?->status === 'approved' && ! filled($profile->identity_verified_at);
         if ($profile?->status === 'approved' && filled($profile->identity_verified_at)) {

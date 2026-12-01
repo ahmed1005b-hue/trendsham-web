@@ -34,9 +34,7 @@ class ShowcaseController extends Controller
     public function create(Request $r)
     {
         $slots = ShowcaseSlot::where('is_active', true)->orderBy('position')->get();
-        $products = Product::where('vendor_id', $r->user()->sellerProfile->id)
-            ->where('status', 'active')
-            ->where('stock_quantity', '>', 0)
+        $products = $this->svc->eligibleProducts($r->user()->sellerProfile->id)
             ->latest()
             ->get(['id', 'name', 'price', 'compare_at_price', 'stock_quantity'])
             ->map(function ($p) {

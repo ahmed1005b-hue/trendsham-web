@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AppNotification;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -34,11 +35,49 @@ class PaymentRefunds
 
         return match (true) {
             $order === null => __('دفعة بلا طلب'),
+            isset($payment->payload['refusal']) => __('رفض الزبون استلام طلب مدفوع (خُصمت أجرة الشحن)'),
             $order->status === 'cancelled' => __('أكّد البنك الدفع بعد إلغاء الطلب'),
             abs((float) $payment->amount - (float) $order->total) > 0.001 && ! Payment::where('order_id', $order->id)
                 ->whereKeyNot($payment->id)->where('status', 'paid')->exists() => __('قبض البنك مبلغاً غير ثمن الطلب'),
             default => __('دُفع الطلب مرتين'),
         };
+    }
+
+    /**
+     * طلب مدفوع أُلغي لأن الزبون رفض استلامه: ما بقي من مبلغ البطاقة (بعد أجرة الشحن) ينتظر الرد.
+     * يُستدعى داخل معاملة تسجيل الرفض. يعيد الدفعة لتنبيه المدير بعد المعاملة، أو null إن لم يبقَ ما يُرد.
+     */
+    public function queueRefusedOrder(Order $order, int $amount, int $keptShipping): ?Payment
+    {
+        $payment = Payment::where('order_id', $order->id)->where('status', 'paid')->latest('id')->lockForUpdate()->first();
+        if (! $payment || $amount <= 0) {
+            return null;
+        }
+        $payment->update([
+            'status' => 'duplicate',
+            'amount' => $amount,
+            'payload' => array_merge((array) $payment->payload, ['refusal' => [
+                'paid' => (int) $payment->amount, 'shipping_kept' => $keptShipping, 'at' => now()->toIso8601String(),
+            ]]),
+        ]);
+
+        return $payment;
+    }
+
+    /** ينبّه المديرين إلى دفعة دخلت قائمة الاسترجاع. */
+    public static function alertAdmins(Payment $payment): void
+    {
+        $payment->loadMissing('order');
+        User::where('role', 'admin')->pluck('id')->each(fn ($adminId) => AppNotification::send(
+            $adminId,
+            'payment_duplicate',
+            __('طلب مدفوع رُفض استلامه يحتاج رد المال'),
+            __('الطلب #:order: رُدّ للزبون :amount ل.س.', [
+                'order' => $payment->order?->order_number,
+                'amount' => number_format((float) $payment->amount / 100),
+            ]),
+            route('admin.payments.refunds')
+        ));
     }
 
     /**

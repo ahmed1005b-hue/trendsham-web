@@ -19,7 +19,7 @@ class ProductController extends Controller
 
         abort_unless($product->isLive() || $canPreview, 404);
 
-        $product->load(['images', 'vendor', 'category', 'reviews.user', 'questions.user', 'questions.answers.user', 'activeDailyDeal', 'variants' => fn ($q) => $q->where('is_active', true)]);
+        $product->load(['images', 'vendor', 'category', 'reviews.user', 'questions.user', 'questions.answers.user', 'questions.helpfulVotes' => fn ($q) => $q->where('user_id', auth()->id() ?? 0), 'activeDailyDeal', 'variants' => fn ($q) => $q->where('is_active', true)]);
         $suggestions = $recommendations->forProduct($product);
         if ($product->isLive()) {
             RecentlyViewed::remember($request, $product->id);

@@ -8,7 +8,6 @@ use App\Loyalty\LoyaltyCalculator;
 use App\Models\CartItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
-use App\Models\StorefrontVisit;
 use App\Services\StorefrontAttribution;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -57,24 +56,10 @@ class CartController extends Controller
 
         $quantity = $validated['quantity'] ?? 1;
 
-        [$unitPrice, $originalUnitPrice] = CartItem::currentPrices($product, $variant);
-
         $stock = $variant ? $variant->stock_quantity : $product->stock_quantity;
         abort_unless($stock > 0, 422, 'هذا المتغير غير متوفر حالياً.');
 
-        $item = CartItem::firstOrNew([
-            'user_id' => $request->user()->id,
-            'product_id' => $product->id,
-            'variant_id' => $variant?->id,
-        ]);
-        if (! $item->exists || ! $this->visitBelongsToProduct($item, $product->vendor_id)) {
-            $item->storefront_visit_id = app(StorefrontAttribution::class)
-                ->resolveVisit($request->header(StorefrontAttribution::TOKEN_HEADER), $product->vendor_id)?->id;
-        }
-        $item->quantity = min($stock, ($item->exists ? $item->quantity : 0) + $quantity);
-        $item->unit_price = $unitPrice;
-        $item->original_unit_price = $originalUnitPrice;
-        $item->save();
+        $item = CartItem::addToCart($request->user()->id, $product, $variant, $quantity, $stock, $request->header(StorefrontAttribution::TOKEN_HEADER));
 
         return new CartItemResource($item->load('product.primaryImage', 'product.images', 'product.vendor', 'product.activeDailyDeal', 'variant'));
     }
@@ -87,6 +72,10 @@ class CartController extends Controller
 
         $cartItem->loadMissing('product', 'variant');
         $stock = $cartItem->variant ? $cartItem->variant->stock_quantity : $cartItem->product->stock_quantity;
+        // نفدت الكمية: لا نحفظ كمية صفر، يبقى البند معلَّماً «غير متاح» حتى يحذفه العميل
+        if ($stock < 1) {
+            return response()->json(['message' => __('نفدت كمية هذا المنتج، احذفه من السلة أو انتظر توفره.')], 422);
+        }
         $cartItem->update(['quantity' => min($validated['quantity'], $stock)]);
 
         return new CartItemResource($cartItem->load('product.primaryImage', 'product.images', 'product.vendor', 'product.activeDailyDeal', 'variant'));
@@ -106,14 +95,5 @@ class CartController extends Controller
         $request->user()->cartItems()->delete();
 
         return response()->json(['message' => 'تم مسح السلة بالكامل.']);
-    }
-
-    private function visitBelongsToProduct(CartItem $item, int $sellerProfileId): bool
-    {
-        return $item->storefront_visit_id !== null
-            && StorefrontVisit::query()
-                ->whereKey($item->storefront_visit_id)
-                ->where('seller_profile_id', $sellerProfileId)
-                ->exists();
     }
 }

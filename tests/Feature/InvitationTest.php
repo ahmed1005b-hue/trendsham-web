@@ -167,8 +167,8 @@ class InvitationTest extends TestCase
             'password' => 'Password123!', 'password_confirmation' => 'Password123!'];
         $this->postJson('/api/v1/auth/register', $payload + ['invitation_token' => 'wrong'])->assertStatus(422);
         // الرابط الكامل يُقبل أيضاً، لا الرمز وحده فقط
-        $this->postJson('/api/v1/auth/register', $payload + ['invitation_token' => $created['url'], 'store_name' => 'متجر التطبيق'])->assertOk();
-        $this->postJson('/api/v1/auth/register/verify', ['phone' => $phone, 'code' => (string) Otp::latest('id')->value('code')])
+        $registrationId = $this->postJson('/api/v1/auth/register', $payload + ['invitation_token' => $created['url'], 'store_name' => 'متجر التطبيق'])->assertOk()->json('registration_id');
+        $this->postJson('/api/v1/auth/register/verify', ['registration_id' => $registrationId, 'phone' => $phone, 'code' => (string) Otp::latest('id')->value('code')])
             ->assertOk()->assertJsonPath('user.role', 'seller');
 
         $this->actingAs($admin)->getJson('/api/v1/admin/invitations')->assertOk()->assertJsonPath('data.0.usable', false);
@@ -177,9 +177,9 @@ class InvitationTest extends TestCase
     public function test_the_app_signs_up_customers_without_a_code(): void
     {
         $phone = '+963933555444';
-        $this->postJson('/api/v1/auth/register', ['first_name' => 'A', 'last_name' => 'B', 'phone' => $phone, 'email' => 'c@invite.test',
-            'password' => 'Password123!', 'password_confirmation' => 'Password123!', 'account_type' => 'employee'])->assertOk();
-        $this->postJson('/api/v1/auth/register/verify', ['phone' => $phone, 'code' => (string) Otp::latest('id')->value('code')])
+        $registrationId = $this->postJson('/api/v1/auth/register', ['first_name' => 'A', 'last_name' => 'B', 'phone' => $phone, 'email' => 'c@invite.test',
+            'password' => 'Password123!', 'password_confirmation' => 'Password123!', 'account_type' => 'employee'])->assertOk()->json('registration_id');
+        $this->postJson('/api/v1/auth/register/verify', ['registration_id' => $registrationId, 'phone' => $phone, 'code' => (string) Otp::latest('id')->value('code')])
             ->assertOk()->assertJsonPath('user.role', 'customer');
     }
 }

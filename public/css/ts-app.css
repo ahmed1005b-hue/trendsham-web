@@ -236,6 +236,7 @@
         .ts-filter-bar__submit { min-height: 42px; white-space: nowrap; }
         .ts-filter-bar__reset { align-self: center; color: var(--ts-muted); font-size: .87rem; text-decoration: none; white-space: nowrap; }
         .ts-filter-bar__reset:hover { color: var(--ts-emerald); text-decoration: underline; }
+        .ts-filter-bar--search { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
         .ts-product-grid { align-items: stretch; }
         .ts-browse-empty { display: grid; justify-items: center; min-height: 260px; align-content: center; padding: 2rem; border: 1px dashed #D9CEB8; background: rgba(255,255,255,.55); text-align: center; }
         .ts-browse-empty__icon { display: grid; width: 54px; aspect-ratio: 1; place-items: center; margin-bottom: .8rem; border: 1px solid #E8DECA; border-radius: 50%; background: #fff; color: var(--ts-gold); font-size: 1.3rem; }

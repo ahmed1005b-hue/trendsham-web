@@ -46,6 +46,7 @@ class StaffActivity extends Model
         'return.received' => 'أكّد استلام المرتجع :number',
         'return.refund' => 'سجّل استرداد :amount ل.س للإرجاع :number',
         'team.permissions' => 'حدّد أقسام الموظف :name: :sections',
+        'team.remove' => 'أخرج الموظف :name من الفريق',
         'store.enter' => 'فتح لوحة متجر «:store» بإذن البائع',
         'store.change' => 'في متجر «:store»: :what:item',
         'store.leave' => 'خرج من لوحة متجر «:store»',

@@ -37,6 +37,9 @@ return new class extends Migration
     {
         Schema::table('order_items', fn (Blueprint $t) => $t->dropColumn('is_gift'));
 
+        // المفتاح الأجنبي للمتجر يعتمد على الفهرس المركب: نعيد فهرسه الخاص قبل حذف المركب
+        Schema::table('coupon_campaigns', fn (Blueprint $t) => $t->index('seller_profile_id', 'coupon_campaigns_seller_profile_id_foreign'));
+
         Schema::table('coupon_campaigns', function (Blueprint $t) {
             $t->dropIndex(['seller_profile_id', 'status']);
             $t->dropConstrainedForeignId('buy_product_id');

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\SellerReviewResource;
 use App\Models\OrderItem;
 use App\Models\SellerProfile;
+use App\Services\StoreRatingService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -13,8 +15,10 @@ class SellerReviewController extends Controller
 {
     public function index(Request $request, SellerProfile $sellerProfile)
     {
+        abort_unless($sellerProfile->isApproved(), 404);
+
         $reviews = $sellerProfile->sellerReviews()
-            ->with('user')
+            ->with(['user:id,first_name', 'orderItem:id,product_name'])
             ->latest()
             ->paginate(20);
 
@@ -37,26 +41,21 @@ class SellerReviewController extends Controller
         ]);
     }
 
-    public function store(Request $request, OrderItem $orderItem)
+    /** تقييم واحد لكل متجر في كل طلب (StoreRatingService، نفس نموذج صفحة الطلب في الموقع). */
+    public function store(Request $request, OrderItem $orderItem, StoreRatingService $ratings): JsonResponse
     {
-        $user = $request->user();
-        // فقط مالك الطلب يستطيع تقييم البائع، وبعد التسليم
+        // فقط مالك الطلب يستطيع تقييم البائع
         Gate::authorize('review', $orderItem);
-        abort_unless($orderItem->order->status === 'delivered', 422, 'يمكن التقييم بعد تسليم الطلب فقط.');
-        // لا تقييم مكرر لنفس العنصر
-        abort_if($orderItem->sellerReviews()->where('user_id', $user->id)->exists(), 422, 'لقد قيّمت هذا العنصر بالفعل.');
-
         $validated = $request->validate([
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
             'comment' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $review = $orderItem->sellerReviews()->create([
-            'vendor_id' => $orderItem->vendor_id,
-            'user_id' => $user->id,
-            'rating' => $validated['rating'],
-            'comment' => $validated['comment'] ?? null,
-        ]);
+        try {
+            $review = $ratings->rate($request->user(), $orderItem, (int) $validated['rating'], $validated['comment'] ?? null);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => __($e->getMessage())], 422);
+        }
 
         return response()->json([
             'data' => new SellerReviewResource($review->load('user')),

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Accounting\LedgerType;
+use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -18,9 +20,6 @@ use Illuminate\Support\Facades\DB;
  */
 class AdminAnalyticsService
 {
-    /** حالات الطلب التي تُحسب مبيعات فعلية. */
-    public const SALE_STATUSES = ['paid', 'processing', 'shipped', 'delivered'];
-
     /** النوافذ الزمنية المسموحة بالأيام. */
     public const WINDOWS = [7, 30, 90, 365];
 
@@ -87,14 +86,14 @@ class AdminAnalyticsService
     /** @return array{gmv:int, orders:int, commission:int} */
     private function salesTotals(Carbon $from, Carbon $to): array
     {
-        $orders = Order::whereIn('status', self::SALE_STATUSES)->whereBetween('created_at', [$from, $to]);
+        $orders = Order::countedAsSale()->whereBetween('created_at', [$from, $to]);
 
         return [
             'gmv' => (int) $orders->clone()->sum('total'),
             'orders' => (int) $orders->clone()->count(),
             'commission' => (int) OrderItem::query()
                 ->join('orders', 'orders.id', '=', 'order_items.order_id')
-                ->whereIn('orders.status', self::SALE_STATUSES)
+                ->countedAsSale()
                 ->whereBetween('orders.created_at', [$from, $to])
                 ->sum('order_items.commission_amount'),
         ];
@@ -115,14 +114,14 @@ class AdminAnalyticsService
         $weekly = $days > 90;
         $bucketOf = fn (Carbon $date): string => $weekly ? $date->copy()->startOfWeek()->toDateString() : $date->toDateString();
 
-        $sales = Order::whereIn('status', self::SALE_STATUSES)
+        $sales = Order::countedAsSale()
             ->whereBetween('created_at', [$start, $end])
             ->selectRaw('DATE(created_at) as day, SUM(total) as gmv, COUNT(*) as orders')
             ->groupBy('day')
             ->get();
         $commission = OrderItem::query()
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->whereIn('orders.status', self::SALE_STATUSES)
+            ->countedAsSale()
             ->whereBetween('orders.created_at', [$start, $end])
             ->selectRaw('DATE(orders.created_at) as day, SUM(order_items.commission_amount) as commission')
             ->groupBy('day')
@@ -208,7 +207,7 @@ class AdminAnalyticsService
         return OrderItem::query()
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->join('seller_profiles', 'seller_profiles.id', '=', 'order_items.vendor_id')
-            ->whereIn('orders.status', self::SALE_STATUSES)
+            ->countedAsSale()
             ->whereBetween('orders.created_at', [$start, $end])
             ->groupBy('seller_profiles.id', 'seller_profiles.store_name')
             ->orderByDesc(DB::raw('SUM(order_items.subtotal)'))
@@ -236,7 +235,7 @@ class AdminAnalyticsService
     {
         return OrderItem::query()
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->whereIn('orders.status', self::SALE_STATUSES)
+            ->countedAsSale()
             ->whereBetween('orders.created_at', [$start, $end])
             ->groupBy('order_items.product_id', 'order_items.product_name')
             ->orderByDesc(DB::raw('SUM(order_items.quantity)'))
@@ -264,7 +263,7 @@ class AdminAnalyticsService
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->join('products', 'products.id', '=', 'order_items.product_id')
             ->join('categories', 'categories.id', '=', 'products.category_id')
-            ->whereIn('orders.status', self::SALE_STATUSES)
+            ->countedAsSale()
             ->whereBetween('orders.created_at', [$start, $end])
             ->groupBy('categories.id', 'categories.name')
             ->orderByDesc(DB::raw('SUM(order_items.subtotal)'))
@@ -288,7 +287,7 @@ class AdminAnalyticsService
     /** @return array<string, int> */
     private function users(Carbon $start, Carbon $end): array
     {
-        $buyers = Order::whereIn('status', self::SALE_STATUSES)
+        $buyers = Order::countedAsSale()
             ->whereBetween('created_at', [$start, $end])
             ->select('user_id', DB::raw('COUNT(*) as orders'))
             ->groupBy('user_id')
@@ -304,7 +303,7 @@ class AdminAnalyticsService
             'repeat_buyers' => $buyers->filter(fn ($orders) => (int) $orders > 1)->count(),
             'active_sellers' => (int) OrderItem::query()
                 ->join('orders', 'orders.id', '=', 'order_items.order_id')
-                ->whereIn('orders.status', self::SALE_STATUSES)
+                ->countedAsSale()
                 ->whereBetween('orders.created_at', [$start, $end])
                 ->distinct()
                 ->count('order_items.vendor_id'),
@@ -334,7 +333,7 @@ class AdminAnalyticsService
 
         $soldQty = (int) OrderItem::query()
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->whereIn('orders.status', self::SALE_STATUSES)
+            ->countedAsSale()
             ->whereBetween('orders.created_at', [$start, $end])
             ->sum('order_items.quantity');
         $returnedQty = (int) DB::table('return_items')
@@ -369,7 +368,9 @@ class AdminAnalyticsService
             'pending_withdrawals_amount' => ((int) $pending->clone()->sum('amount')) / 100,
             'paid_withdrawals_amount' => ((int) DB::table('withdrawal_requests')->where('status', 'paid')->whereBetween('paid_at', [$start, $end])->sum('amount')) / 100,
             'settled_commission' => ((int) OrderItem::whereBetween('commission_settled_at', [$start, $end])->sum('commission_amount')) / 100,
-            'showcase_revenue' => (float) DB::table('showcases')->where('status', 'approved')->whereBetween('created_at', [$start, $end])->sum('amount'),
+            // من الدفتر (رسوم الحجز ناقص ما رُدّ منها) فلا تختفي حين تنتهي مدة العرض
+            'showcase_revenue' => round((float) LedgerEntry::where('entry_type', LedgerType::SHOWCASE_FEE)->whereBetween('posted_at', [$start, $end])->sum('debit')
+                - (float) LedgerEntry::where('entry_type', LedgerType::SHOWCASE_REFUND)->whereBetween('posted_at', [$start, $end])->sum('credit'), 2),
             'story_revenue' => ((int) DB::table('stories')->whereBetween('created_at', [$start, $end])->sum('amount_paid')) / 100,
         ];
     }

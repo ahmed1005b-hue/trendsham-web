@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
  *    والتوصيل للبيت قد يضيف مبلغاً لكل طرد.
  *  - self: المتجر يوصل بنفسه إلى البيت بسعره لمحافظة الزبون (ومجاناً فوق مبلغ يحدده).
  *    محافظة لم يحدد لها سعراً، أو استلام من مركز شحن، أو توصيل خاص متوقف ← عبر شركة المنصة.
- *  - pickup: الزبون يستلم طرد المتجر من محله، بلا أجرة.
+ *  - pickup: الزبون يستلم طرد المتجر من محله، بلا أجرة (لمتجر موثّق ودينه تحت الحد، مثل التوصيل الخاص).
  * المبالغ بالوحدة الصغرى ×100.
  */
 class ShippingQuote
@@ -52,7 +52,7 @@ class ShippingQuote
             $isHeavy = $grams >= self::HEAVY_FROM_GRAMS;
             $goods = (int) $vendorItems->sum(fn ($item) => (int) ($item->subtotal ?? 0));
             [$platformMin, $platformMax] = self::etaDays('platform', $setting);
-            $canPickup = (bool) $setting?->offersPickup();
+            $canPickup = $vendor && $setting?->offersPickup() && $this->selfDelivery->pickupAllowed($vendor);
 
             $parcel = [
                 'vendor_id' => (int) $vendorId,

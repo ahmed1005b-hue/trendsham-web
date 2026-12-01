@@ -8,6 +8,8 @@ use App\Loyalty\LoyaltyLedger;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\ProductVariant;
+use App\Models\Shipment;
+use App\Referrals\ReferralService;
 use App\Returns\Models\ReturnItem;
 use App\Returns\Models\ReturnRequest;
 use Illuminate\Support\Facades\DB;
@@ -102,6 +104,8 @@ class ReturnSettlement
             }
             if ($fullReturn) {
                 $this->loyalty->restoreRedeemedForOrder($order);
+                // مكافأة «دعوة صديق» على طلب أُرجع كله تُسحب (وإلا تُجمع النقاط بالشراء ثم الإرجاع)
+                app(ReferralService::class)->reverseForCancelledOrder($order);
             }
         });
     }
@@ -118,7 +122,9 @@ class ReturnSettlement
     /** هل تكتمل بإرجاع $pendingQuantity الآن (فوق المنفَّذ سابقاً) كل وحدات الطلب؟ */
     private function everyUnitReversed(Order $order, int $pendingQuantity): bool
     {
-        $items = OrderItem::where('order_id', $order->id)->get(['id', 'quantity']);
+        // بنود طرد أُلغي لا تُرجَع (عادت للمخزون وطُرحت من الطلب عند الإلغاء)
+        $cancelledStores = Shipment::where('order_id', $order->id)->where('status', 'cancelled')->pluck('seller_profile_id');
+        $items = OrderItem::where('order_id', $order->id)->whereNotIn('vendor_id', $cancelledStores)->get(['id', 'quantity']);
         $units = (int) $items->sum('quantity');
         $reversed = (int) ReturnItem::whereIn('order_item_id', $items->pluck('id'))->whereNotNull('settled_at')->sum('quantity');
 

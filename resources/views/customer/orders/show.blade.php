@@ -204,6 +204,27 @@
                                         <button type="submit" class="btn btn-outline-secondary btn-sm">مراسلة البائع</button>
                                     </form>
                                 @endif
+                                {{-- تقييم المتجر: مرة واحدة لكل متجر في الطلب بعد التسليم (نفس التطبيق) --}}
+                                @php $storeItem = $order->items->firstWhere('vendor_id', $shipment->seller_profile_id); @endphp
+                                @if ($shipment->seller && $storeItem && $order->status === 'delivered')
+                                    @if ($storeRating = \App\Services\StoreRatingService::existing(auth()->user(), $order, (int) $shipment->seller_profile_id))
+                                        <p class="small text-success mt-2 mb-0">{{ __('تقييمك للمتجر: :rating/5', ['rating' => $storeRating->rating]) }} ✓</p>
+                                    @else
+                                        <form action="{{ route('customer.store-ratings.store', $storeItem) }}" method="POST" class="mt-2 p-2 bg-light rounded">
+                                            @csrf
+                                            <label class="small mb-1 d-block">{{ __('قيّم المتجر') }}</label>
+                                            <div class="mb-2">
+                                                @for ($i = 5; $i >= 1; $i--)
+                                                    <label class="me-1">
+                                                        <input type="radio" name="rating" value="{{ $i }}" class="form-check-input" required>{{ $i }}
+                                                    </label>
+                                                @endfor
+                                            </div>
+                                            <input type="text" name="comment" maxlength="2000" class="form-control form-control-sm mb-2" placeholder="{{ __('تعليق (اختياري)') }}">
+                                            <button class="btn btn-sm btn-primary">{{ __('إرسال التقييم') }}</button>
+                                        </form>
+                                    @endif
+                                @endif
                             </div>
                         </div>
                     @endforeach

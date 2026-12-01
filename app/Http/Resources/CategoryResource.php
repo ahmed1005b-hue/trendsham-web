@@ -17,9 +17,9 @@ class CategoryResource extends JsonResource
             'id' => $this->id,
             'slug' => $this->slug,
             'name' => $this->name,
-            'translated_name' => __('categories.'.$this->name, [], request()->getPreferredLanguage() ?? app()->getLocale()),
-            'name_en' => __('categories.'.$this->name, [], 'en'),
-            'name_tr' => __('categories.'.$this->name, [], 'tr'),
+            'translated_name' => $this->translatedName(request()->getPreferredLanguage() ?? app()->getLocale()),
+            'name_en' => $this->translatedName('en'),
+            'name_tr' => $this->translatedName('tr'),
             'image' => $this->image ? asset('storage/'.$this->image) : null,
             'children' => CategoryResource::collection($this->whenLoaded('children')),
         ];

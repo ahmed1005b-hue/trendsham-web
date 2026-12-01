@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -25,7 +24,7 @@ class DashboardController extends Controller
 
         $followedStores = $user->followedStores()
             ->where('status', 'approved')
-            ->withCount('products')
+            ->withCount(['products' => fn ($query) => $query->publiclyVisible()])
             ->latest('store_followers.created_at')
             ->take(4)
             ->get();

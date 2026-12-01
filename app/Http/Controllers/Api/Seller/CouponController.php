@@ -8,6 +8,7 @@ use App\Coupons\Models\CouponCampaign;
 use App\Coupons\SellerCampaignWriter;
 use App\Coupons\SellerCouponStats;
 use App\Http\Controllers\Controller;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use Illuminate\Http\JsonResponse;
@@ -52,6 +53,15 @@ class CouponController extends Controller
                 'discount_total' => $numbers['discount_total'] / 100,
                 'sales_total' => $numbers['sales_total'] / 100,
             ],
+            // آخر الطلبات التي استُخدم فيها (نفس صفحة الكوبون في الموقع)
+            'recent_orders' => $stats->recentOrders($campaign)->map(fn ($redemption) => [
+                'order_number' => $redemption->order?->order_number,
+                'status' => $redemption->order?->status,
+                'status_label' => __(Order::STATUS_LABELS[$redemption->order?->status] ?? (string) $redemption->order?->status),
+                'reversed' => $redemption->status === 'reversed',
+                'saving' => ((int) $redemption->discount_amount + (int) $redemption->shipping_discount) / 100,
+                'created_at' => $redemption->order?->created_at,
+            ])->values(),
         ]);
     }
 

@@ -6,6 +6,7 @@ use App\Models\Concerns\FreesUniqueValuesWhenTrashed;
 use App\Support\AppCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Lang;
 
 class Category extends Model
 {
@@ -55,6 +56,32 @@ class Category extends Model
     public function products()
     {
         return $this->hasMany(Product::class);
+    }
+
+    /**
+     * أقسام منتجات هذه الصفحة: القسم نفسه، ومعه أقسامه الفرعية الفعّالة إن كان قسماً رئيسياً.
+     *
+     * @return array<int, int>
+     */
+    public function productCategoryIds(): array
+    {
+        $ids = [$this->id];
+        if ($this->parent_id === null) {
+            $ids = array_merge($ids, $this->children()->active()->pluck('id')->all());
+        }
+
+        return $ids;
+    }
+
+    /** اسم القسم المترجم، واسمه كما كُتب إن لم تُضف له ترجمة بعد (قسم جديد). */
+    public static function translateName(string $name, ?string $locale = null): string
+    {
+        return Lang::has('categories.'.$name, $locale, false) ? (string) __('categories.'.$name, [], $locale) : $name;
+    }
+
+    public function translatedName(?string $locale = null): string
+    {
+        return self::translateName((string) $this->name, $locale);
     }
 
     public function scopeRoots($query)

@@ -27,6 +27,7 @@ class SellerApiAccessTest extends TestCase
 
     /** [method, uriTemplate, tenantKey, payload] */
     public const CASES = [
+        ['GET', 'api/v1/withdrawals/{withdrawal}/receipt', 'withdrawal', []],
         ['DELETE', 'api/v1/seller/daily-deals/{deal}', 'deal', []],
         ['PUT', 'api/v1/seller/daily-deals/{deal}', 'deal', []],
         ['POST', 'api/v1/seller/daily-deals/{deal}/toggle', 'deal', []],

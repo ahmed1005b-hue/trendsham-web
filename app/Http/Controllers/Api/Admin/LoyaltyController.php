@@ -91,7 +91,9 @@ class LoyaltyController extends Controller
         }
 
         return response()->json([
-            'message' => ($data['direction'] === 'add' ? __('أُضيفت ') : __('خُصمت ')).LoyaltyCalculator::pointsLabel((int) $data['points']).'.',
+            'message' => $data['direction'] === 'add'
+                ? __('النقاط المضافة: :n.', ['n' => (int) $data['points']])
+                : __('النقاط المخصومة: :n.', ['n' => (int) $data['points']]),
             'balance' => (int) $ledger->account($user->id)->balance,
         ]);
     }

@@ -87,7 +87,7 @@ class ProfileController extends Controller
     {
         $stores = $request->user()->followedStores()
             ->where('status', 'approved')
-            ->withCount('products')
+            ->withCount(['products' => fn ($query) => $query->publiclyVisible()])
             ->withCount('followers')
             ->withAvg('sellerReviews', 'rating')
             ->latest('store_followers.created_at')

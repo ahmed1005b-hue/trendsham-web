@@ -12,6 +12,7 @@ use App\Shipping\ParcelService;
 use App\Shipping\ShippingDebt;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Order extends Model
 {
@@ -138,6 +139,12 @@ class Order extends Model
         return $query->whereNot(fn (Builder $awaiting) => $awaiting->awaitingOnlinePayment());
     }
 
+    /** الطلبات التي تُحسب مبيعات في تحليلات البائع والإدارة معاً: وصلت للبائع ولم تُلغَ. */
+    public function scopeCountedAsSale(Builder $query): Builder
+    {
+        return $query->releasedToSellers()->where($query->qualifyColumn('status'), '!=', 'cancelled');
+    }
+
     public function isAwaitingOnlinePayment(): bool
     {
         return static::whereKey($this->id)->awaitingOnlinePayment()->exists();
@@ -147,11 +154,6 @@ class Order extends Model
     public function payment()
     {
         return $this->hasOne(Payment::class)->latestOfMany();
-    }
-
-    public function shipment()
-    {
-        return $this->hasOne(Shipment::class);
     }
 
     public function shipments()
@@ -164,9 +166,14 @@ class Order extends Model
         return number_format($this->total / 100).' ل.س';
     }
 
+    /** رقم طلب عشوائي غير مستخدم (uniqid كان يتكرر كل بضع ثوانٍ فيفشل إتمام الطلب على القيد الفريد). */
     public static function generateOrderNumber(): string
     {
-        return 'TS-'.now()->format('Ymd').'-'.strtoupper(substr(uniqid(), -6));
+        do {
+            $number = 'TS-'.now()->format('Ymd').'-'.strtoupper(Str::random(6));
+        } while (self::where('order_number', $number)->exists());
+
+        return $number;
     }
 
     /**

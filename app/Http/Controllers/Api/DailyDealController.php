@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\DailyDeal;
 use App\Http\Resources\ProductResource;
+use App\Models\DailyDeal;
 use Illuminate\Http\Request;
 
 class DailyDealController extends Controller
@@ -50,9 +50,11 @@ class DailyDealController extends Controller
                 $q->where('max_quantity', 0)
                     ->orWhereColumn('sold_quantity', '<', 'max_quantity');
             })
+            ->whereHas('product', fn ($p) => $p->publiclyVisible())
+            ->latest()
             ->first();
 
-        if (!$deal) {
+        if (! $deal) {
             return response()->json([
                 'message' => 'لا يوجد عرض حالياً',
                 'deal' => null,

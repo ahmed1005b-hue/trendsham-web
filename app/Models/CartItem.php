@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\StorefrontAttribution;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 
 class CartItem extends Model
@@ -44,6 +46,49 @@ class CartItem extends Model
         return [$unitPrice, (int) $product->price + $adjustment];
     }
 
+    /**
+     * يضيف الكمية إلى بند السلة أو ينشئه (نفس المنطق للموقع والتطبيق).
+     * ضغطتان متزامنتان لا تنشئان سطرين: القيد الفريد يرفض الثاني فيُضاف إلى الأول.
+     */
+    public static function addToCart(int $userId, Product $product, ?ProductVariant $variant, int $quantity, int $stock, ?string $visitorToken): self
+    {
+        [$unitPrice, $originalUnitPrice] = self::currentPrices($product, $variant);
+
+        $save = function () use ($userId, $product, $variant, $quantity, $stock, $visitorToken, $unitPrice, $originalUnitPrice): self {
+            $item = self::firstOrNew([
+                'user_id' => $userId,
+                'product_id' => $product->id,
+                'variant_id' => $variant?->id,
+            ]);
+            if (! $item->exists || ! $item->visitBelongsToSeller($product->vendor_id)) {
+                $item->storefront_visit_id = app(StorefrontAttribution::class)
+                    ->resolveVisit($visitorToken, $product->vendor_id)?->id;
+            }
+            $item->quantity = min($stock, ($item->exists ? $item->quantity : 0) + $quantity);
+            $item->unit_price = $unitPrice;
+            $item->original_unit_price = $originalUnitPrice;
+            $item->save();
+
+            return $item;
+        };
+
+        try {
+            return $save();
+        } catch (UniqueConstraintViolationException) {
+            return $save();
+        }
+    }
+
+    /** هل زيارة المتجر المحفوظة في البند تخص متجر هذا المنتج؟ */
+    private function visitBelongsToSeller(int $sellerProfileId): bool
+    {
+        return $this->storefront_visit_id !== null
+            && StorefrontVisit::query()
+                ->whereKey($this->storefront_visit_id)
+                ->where('seller_profile_id', $sellerProfileId)
+                ->exists();
+    }
+
     /** هل سعر الوحدة المحفوظ في السلة هو سعر المنتج الآن؟ */
     public function hasCurrentPrice(Product $product): bool
     {
@@ -72,6 +117,44 @@ class CartItem extends Model
         }
 
         return $changed;
+    }
+
+    /**
+     * سبب تعذّر شراء هذا البند الآن، أو null إن كان متاحاً: تعرضه السلة بجانب البند (الموقع والتطبيق)
+     * ويرفض به إتمام الطلب. يُمرَّر المنتج المقفول عند التحقق داخل معاملة الطلب.
+     */
+    public function unavailableReason(?Product $product = null): ?string
+    {
+        $product ??= $this->product;
+        if ($product === null || ! $product->isLive()) {
+            return __('لم يعد هذا المنتج متاحاً للشراء.');
+        }
+
+        if ($this->variant_id !== null) {
+            $variant = $this->variant;
+            if ($variant === null || ! $variant->is_active || (int) $variant->product_id !== (int) $product->id) {
+                return __('هذا اللون/المقاس لم يعد متاحاً.');
+            }
+            $stock = (int) $variant->stock_quantity;
+        } else {
+            // بند قديم بلا لون/مقاس، ثم أضاف البائع ألواناً/مقاسات: لا يُباع بلا اختيار
+            $hasActiveVariants = $product->relationLoaded('variants')
+                ? $product->variants->contains('is_active', true)
+                : $product->variants()->where('is_active', true)->exists();
+            if ($hasActiveVariants) {
+                return __('اختر اللون/المقاس: احذف المنتج وأعد إضافته بعد الاختيار.');
+            }
+            $stock = (int) $product->stock_quantity;
+        }
+
+        if ($stock < 1 || (int) $this->quantity < 1) {
+            return __('نفدت الكمية.');
+        }
+        if ($stock < (int) $this->quantity) {
+            return __('المتوفر :stock فقط، خفّض الكمية.', ['stock' => $stock]);
+        }
+
+        return null;
     }
 
     public function getSubtotalAttribute(): int

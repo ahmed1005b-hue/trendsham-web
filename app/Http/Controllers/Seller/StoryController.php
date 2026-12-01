@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\PlatformSetting;
 use App\Models\Story;
 use App\Services\ImageUploadService;
+use App\Services\StoryPublisher;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
@@ -64,21 +64,8 @@ class StoryController extends Controller
             return back()->with('error', 'الملف المرفوع ليس صورة صالحة، جرّب صورة أخرى.');
         }
 
-        // الفحص والخصم والنشر معاً تحت قفل المحفظة: نشران متزامنان لا يُنزلان الرصيد تحت الصفر
-        $story = DB::transaction(function () use ($wallet, $fee, $vendor, $path, $validated) {
-            if (! $wallet->debitIfAvailable($fee, 'story_fee', ['note' => 'رسم نشر ستوري'])) {
-                return null;
-            }
-
-            return Story::create([
-                'vendor_id' => $vendor->id,
-                'image' => $path,
-                'caption' => $validated['caption'] ?? null,
-                'link_url' => $validated['link_url'] ?? null,
-                'amount_paid' => $fee,
-                'expires_at' => now()->addHours(24),
-            ]);
-        });
+        // الفحص والخصم وقيد الدفتر والنشر معاً تحت قفل المحفظة
+        $story = app(StoryPublisher::class)->publish($vendor, $fee, ['image' => $path] + $validated);
 
         if (! $story) {
             Storage::disk('public')->delete($path);

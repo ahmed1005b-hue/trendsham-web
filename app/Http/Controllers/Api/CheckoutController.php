@@ -88,7 +88,7 @@ class CheckoutController extends Controller
             'shipping_debt' => $debt / 100,
             'cod_blocked' => ShippingDebt::codBlocked($user),
             'cod_blocked_message' => ShippingDebt::codBlocked($user) ? ShippingDebt::codBlockedMessage($user) : null,
-            'discount' => (int) round($discount / 100),
+            'discount' => $discount / 100,
             'total' => ($subtotal + $shipping - $discount + $debt) / 100,
             'coupon' => $chosen ? CouponPresenter::coupon($chosen['coupon'], $chosen['result']) : null,
             'coupon_auto' => ! $request->has('customer_coupon_id') && $chosen !== null,
@@ -152,11 +152,13 @@ class CheckoutController extends Controller
             return response()->json(['message' => 'السلة فارغة.'], 400);
         }
 
+        // كل بند يجب أن يكون قابلاً للشراء الآن (كمية، لون/مقاس، منتج ظاهر): الرسالة تسمّي البند وسببه
         foreach ($items as $item) {
-            $stock = $item->variant ? $item->variant->stock_quantity : $item->product->stock_quantity;
-            if (! $item->product->isLive() || $stock < $item->quantity) {
+            if (($reason = $item->unavailableReason()) !== null) {
                 return response()->json([
-                    'message' => __('الكمية المتوفرة من ":product" لم تعد كافية.', ['product' => $item->product->name]),
+                    'message' => __('لا يمكن إتمام الطلب بسبب ":product": :reason', ['product' => $item->product?->name, 'reason' => $reason]),
+                    'code' => 'cart_item_unavailable',
+                    'cart_item_id' => $item->id,
                 ], 422);
             }
         }
@@ -175,6 +177,9 @@ class CheckoutController extends Controller
                     throw new \DomainException('already_ordered');
                 }
 
+                // الأقفال بترتيب المعرّف لا بترتيب السلة: مشتريان بسلتين معكوستين لا يتعطلان (deadlock)
+                Product::whereIn('id', $items->pluck('product_id'))->orderBy('id')->lockForUpdate()->get(['id']);
+                ProductVariant::whereIn('id', $items->pluck('variant_id')->filter())->orderBy('id')->lockForUpdate()->get(['id']);
                 $products = collect($items->pluck('product_id'))
                     ->map(fn ($id) => Product::with('activeDailyDeal')->whereKey($id)->lockForUpdate()->first());
 
@@ -188,8 +193,7 @@ class CheckoutController extends Controller
 
                 foreach ($items as $index => $item) {
                     $product = $products[$index] ?? null;
-                    $stock = $item->variant ? $item->variant->stock_quantity : ($product?->stock_quantity ?? 0);
-                    if ($product === null || ! $product->isLive() || $stock < $item->quantity) {
+                    if ($product === null || $item->unavailableReason($product) !== null) {
                         throw new \DomainException('stock_conflict');
                     }
                     if (! $item->hasCurrentPrice($product)) {
@@ -211,6 +215,7 @@ class CheckoutController extends Controller
                         'variant' => $item->variant,
                         'vendor_id' => $product->vendor_id,
                         'product_id' => $product->id,
+                        'quantity' => $item->quantity,
                         'subtotal' => $lineSubtotal,
                     ];
                 });
@@ -353,7 +358,7 @@ class CheckoutController extends Controller
             throw $e;
         }
 
-        return new OrderResource($order->load('items', 'payment', 'shipment'));
+        return new OrderResource($order->load('items', 'payment', 'shipments'));
     }
 
     /** ملخص النقاط لصفحة الدفع في التطبيق — قيمة النقطة بالليرة */
@@ -362,6 +367,7 @@ class CheckoutController extends Controller
         $l = app(LoyaltyCheckout::class)->summary($user, $subtotal, $couponDiscount, $usePoints);
         $l['point_value'] = $l['point_value'] / 100;
         $l['spend_per_point'] = $l['spend_per_point'] / 100;
+        $l['points_discount'] = $l['points_discount'] / 100;
 
         return $l;
     }

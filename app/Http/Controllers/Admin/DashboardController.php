@@ -95,6 +95,7 @@ class DashboardController extends Controller
 
     public function approveSeller(Request $request, SellerProfile $sellerProfile)
     {
+        abort_if($sellerProfile->isSuspended(), 409, __('المتجر موقوف. أعد تفعيله أولاً من صفحة البائعين، ثم راجع هويته.'));
         $hasDocument = $sellerProfile->identity_document_path
             && Storage::disk('identity_documents')->exists($sellerProfile->identity_document_path);
         abort_if(! $hasDocument, 422, 'يجب استلام وثيقة هوية صالحة قبل اعتماد المتجر/الهوية.');
@@ -132,6 +133,7 @@ class DashboardController extends Controller
 
     public function rejectSeller(Request $request, SellerProfile $sellerProfile)
     {
+        abort_if($sellerProfile->isSuspended(), 409, __('المتجر موقوف. أعد تفعيله أولاً من صفحة البائعين، ثم راجع هويته.'));
         $validated = $request->validate([
             'reason' => ['nullable', 'string', 'max:255'],
             'reason_code' => ['nullable', 'string', 'max:64'],

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Coupons\Models\CustomerCoupon;
 use App\Models\AppNotification;
 use App\Models\OrderItem;
 use App\Models\SellerProfile;
@@ -58,6 +59,8 @@ class SellerAccountService
             OrderItem::where('vendor_id', $seller->id)->exists() => 'لديه مبيعات مسجلة',
             DB::table('ledger_entries')->where('seller_id', $seller->user_id)->exists() => 'لديه قيود محاسبية',
             DB::table('showcases')->where('seller_id', $seller->id)->exists() => 'لديه حجوزات مساحات عرض',
+            // كوبونات وُزّعت على العملاء: حذف الحملة ممنوع لتبقى محافظ العملاء وسجلات الاستخدام
+            CustomerCoupon::whereHas('campaign', fn ($campaign) => $campaign->where('seller_profile_id', $seller->id))->exists() => 'وزّع كوبونات على العملاء',
             default => null,
         };
     }

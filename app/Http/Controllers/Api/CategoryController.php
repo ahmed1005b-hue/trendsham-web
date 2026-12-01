@@ -19,20 +19,13 @@ class CategoryController extends Controller
 
     public function show(Request $request, Category $category)
     {
-        $categoryIds = collect([$category->id]);
-        if ($category->parent_id === null) {
-            $categoryIds = $categoryIds->merge(
-                $category->children()->active()->pluck('id')
-            );
-        }
-
         $products = Product::query()
-            ->whereIn('category_id', $categoryIds)
+            ->inCategory($category)
             ->publiclyVisible()
             ->with(['primaryImage', 'images', 'activeDailyDeal'])
             ->priceBetween($request->get('min_price'), $request->get('max_price'))
             ->applySort($request->get('sort'))
-            ->paginate($request->get('per_page', 20));
+            ->paginate(min(max((int) $request->get('per_page', 20), 1), 100));
 
         return ProductResource::collection($products)->additional([
             'category' => new CategoryResource($category),

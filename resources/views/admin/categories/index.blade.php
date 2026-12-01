@@ -34,7 +34,7 @@
                             <select id="f-parent_id" name="parent_id" class="form-select">
                                 <option value="">— قسم رئيسي —</option>
                                 @foreach ($allCategories as $cat)
-                                    <option value="{{ $cat->id }}" translate="no">{{ __('categories.'.$cat->name) }}</option>
+                                    <option value="{{ $cat->id }}" translate="no">{{ $cat->translatedName() }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -54,7 +54,7 @@
                         <tbody>
                             @foreach ($categories as $category)
                                 <tr>
-                                    <td class="fw-bold" translate="no">{{ __('categories.'.$category->name) }}</td>
+                                    <td class="fw-bold" translate="no">{{ $category->translatedName() }}</td>
                                     <td>
                                         <form action="{{ route('admin.categories.update', $category) }}" method="POST">
                                             @csrf @method('PUT')
@@ -72,7 +72,7 @@
                                 </tr>
                                 @foreach ($category->children as $child)
                                     <tr>
-                                        <td class="ps-4 text-muted" translate="no">— {{ __('categories.'.$child->name) }}</td>
+                                        <td class="ps-4 text-muted" translate="no">— {{ $child->translatedName() }}</td>
                                         <td>
                                             <form action="{{ route('admin.categories.update', $child) }}" method="POST">
                                                 @csrf @method('PUT')

@@ -11,10 +11,14 @@ use App\Services\StaffOrderStatusChanger;
 use App\Shipping\ParcelService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 
 /** المدير والموظف يعدّلان طرد متجر داخل الطلب: شركة الشحن ورقم التتبع والحالة (الحالة عبر ParcelService). */
 class ShipmentController extends Controller
 {
+    /** @var list<string> الحالات التي يختارها الفريق للطرد */
+    public const STATUSES = ['pending', 'processing', 'shipped', 'in_transit', 'delivered', 'cancelled'];
+
     public const DELIVERED_MESSAGE = 'سُلّم هذا الطرد فلا تتغيّر حالته. أي مشكلة بعد التسليم تكون بطلب إرجاع.';
 
     public const SHIPPED_CANCEL_MESSAGE = 'شُحن هذا الطرد فلا يُلغى. إن رفض الزبون الاستلام سجّل «رفض الاستلام»، وإن استلمه فالإرجاع يكون بطلب إرجاع.';
@@ -46,7 +50,7 @@ class ShipmentController extends Controller
         $validated = $request->validate([
             'shipping_company_id' => ['nullable', 'exists:shipping_companies,id,deleted_at,NULL'],
             'tracking_number' => ['nullable', 'string', 'max:255'],
-            'status' => ['required', 'in:pending,processing,shipped,in_transit,delivered,cancelled'],
+            'status' => ['required', Rule::in(self::STATUSES)],
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
         $to = $validated['status'];
@@ -76,6 +80,31 @@ class ShipmentController extends Controller
                 'غيّر فريق المنصة حالة طردك إلى: '.$parcel->statusLabel().($to === 'cancelled' ? ' — السبب: '.$reason : ''),
                 route('seller.orders.show', $order));
         }
+    }
+
+    /**
+     * حالات الطرد التي يقبلها الخادم الآن (غير حالته الحالية)، للتطبيق بدل إعادة كتابة القواعد.
+     *
+     * @return list<string>
+     */
+    public static function nextParcelStatuses(Shipment $shipment, Order $order): array
+    {
+        if (in_array($shipment->status, Shipment::CLOSED, true)) {
+            return [];
+        }
+
+        return array_values(array_filter(self::STATUSES, function (string $to) use ($shipment, $order): bool {
+            if ($to === $shipment->status) {
+                return false;
+            }
+            try {
+                self::assertParcelAllowed($shipment, $order, $to);
+            } catch (\DomainException) {
+                return false;
+            }
+
+            return true;
+        }));
     }
 
     /**

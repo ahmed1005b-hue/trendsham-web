@@ -37,6 +37,7 @@ class CustomerWebAccessTest extends TestCase
         ['POST', 'customer/orders/{order}/cancel', 'order', []],
         ['POST', 'customer/orders/{order}/parcels/{shipment}/cancel', 'shipment', []],
         ['POST', 'customer/order-items/{orderItem}/review', 'orderItem', ['rating' => 5]],
+        ['POST', 'customer/order-items/{orderItem}/store-rating', 'orderItem', ['rating' => 5]],
         ['GET', 'customer/returns/{returnRequest}', 'returnRequest', []],
         ['POST', 'customer/returns/{returnRequest}/withdraw', 'returnRequest', []],
         ['POST', 'customer/returns/{returnRequest}/dispute', 'returnRequest', ['note' => 'x']],

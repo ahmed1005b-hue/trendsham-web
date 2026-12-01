@@ -98,6 +98,8 @@ class Story extends Model
 
     public function scopeVisible($query)
     {
-        return $query->where('is_active', true)->where('expires_at', '>', now());
+        // قصص المنصة (بلا متجر) وقصص المتاجر المعتمدة فقط: لا قصص لمتجر موقوف أو مرفوض
+        return $query->where('is_active', true)->where('expires_at', '>', now())
+            ->where(fn ($q) => $q->whereNull('vendor_id')->orWhereHas('vendor', fn ($v) => $v->where('status', 'approved')));
     }
 }

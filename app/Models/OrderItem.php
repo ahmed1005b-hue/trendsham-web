@@ -44,6 +44,40 @@ class OrderItem extends Model
         return $query->whereHas('order', fn (Builder $order) => $order->releasedToSellers());
     }
 
+    /**
+     * بنود تُحسب مبيعات (تحليلات البائع والإدارة، أكثر المنتجات مبيعاً): طلب وصل للبائع ولم يُلغَ،
+     * وطرد متجرها في الطلب لم يُلغَ ولم يُرفض (في طلب مشترك قد يُلغى طرد متجر وحده).
+     */
+    public function scopeCountedAsSale(Builder $query): Builder
+    {
+        return $query->whereHas('order', fn (Builder $order) => $order->countedAsSale())
+            ->whereNotExists(fn ($closed) => $closed->select(DB::raw(1))->from('shipments')
+                ->whereColumn('shipments.order_id', 'order_items.order_id')
+                ->whereColumn('shipments.seller_profile_id', 'order_items.vendor_id')
+                ->whereIn('shipments.status', Shipment::CLOSED));
+    }
+
+    /** يضم للاستعلام ما أُرجع فعلاً من كل بند (مرتجعات مستلمة) ليُستعمل في KEPT_QUANTITY_SQL وما بعده. */
+    public function scopeWithReturnedUnits(Builder $query): Builder
+    {
+        $returned = DB::table('return_items')->whereNotNull('settled_at')
+            ->groupBy('order_item_id')->select('order_item_id', DB::raw('SUM(quantity) as qty'));
+
+        return $query->leftJoinSub($returned, 'returned_units', 'returned_units.order_item_id', '=', 'order_items.id');
+    }
+
+    /** الوحدات التي بقيت مبيعة بعد المرتجعات المستلمة (تعبير SQL للتجميع؛ يتطلب withReturnedUnits). */
+    public const KEPT_QUANTITY_SQL = '(order_items.quantity - COALESCE(returned_units.qty, 0))';
+
+    /**
+     * مبيعات البائع من البند (بالقروش): بعد كوبونه (settlementBase) وبنسبة ما لم يُرجَع.
+     * تعبير SQL للتجميع؛ نفس قاعدة settlementBase.
+     */
+    public const SALE_VALUE_SQL = '((order_items.subtotal - CASE WHEN order_items.discount_funder = \'seller\' THEN order_items.discount_amount ELSE 0 END) * '.self::KEPT_QUANTITY_SQL.' / NULLIF(order_items.quantity, 0))';
+
+    /** عمولة البند بنسبة ما لم يُرجَع (بالقروش، تعبير SQL للتجميع). */
+    public const COMMISSION_SQL = '(COALESCE(order_items.commission_amount, 0) * '.self::KEPT_QUANTITY_SQL.' / NULLIF(order_items.quantity, 0))';
+
     public function product()
     {
         return $this->belongsTo(Product::class)->withTrashed();

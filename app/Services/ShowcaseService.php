@@ -2,17 +2,18 @@
 
 namespace App\Services;
 
+use App\Models\AppNotification;
 use App\Models\Product;
 use App\Models\Showcase;
 use App\Models\ShowcaseSlot;
 use App\Models\User;
-use App\Models\Wallet;
 use App\Showcases\InsufficientBalanceException;
 use App\Showcases\ShowcaseWallet;
 use App\Support\ColorContrast;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -52,6 +53,18 @@ class ShowcaseService
         return $slot->is_active && $this->usedCapacity($slot, $start, $end) < $slot->capacity;
     }
 
+    /**
+     * منتجات البائع التي يصح وضعها في عرض مؤجر: ظاهرة للزوار (وافقت عليها الإدارة) ولها مخزون.
+     *
+     * @return Builder<Product>
+     */
+    public function eligibleProducts(int $sellerProfileId): Builder
+    {
+        return Product::publiclyVisible()
+            ->where('vendor_id', $sellerProfileId)
+            ->where('stock_quantity', '>', 0);
+    }
+
     /** ينشئ الحجز ويخصم المبلغ. يعيد العرض بحالة pending_review. */
     public function create(User $seller, array $d): Showcase
     {
@@ -60,8 +73,8 @@ class ShowcaseService
             $slot = ShowcaseSlot::whereKey($d['slot_id'])->where('is_active', true)->lockForUpdate()->firstOrFail();
 
             $start = Carbon::parse($d['start_date'])->startOfDay();
-            $end   = Carbon::parse($d['end_date'])->startOfDay();
-            $q     = $this->quote($slot, $start, $end);
+            $end = Carbon::parse($d['end_date'])->startOfDay();
+            $q = $this->quote($slot, $start, $end);
 
             if ($this->usedCapacity($slot, $start->toDateString(), $end->toDateString()) >= $slot->capacity) {
                 throw ValidationException::withMessages(['slot_id' => 'هذه المساحة محجوزة في التواريخ المختارة.']);
@@ -75,10 +88,8 @@ class ShowcaseService
                 ]);
             }
 
-            $valid = Product::whereIn('id', $ids)
-                ->where('vendor_id', $seller->sellerProfile->id)   // البائع يملك المنتج
-                ->where('status', 'active')          // منتج فعّال
-                ->where('stock_quantity', '>', 0)    // متوفر في المخزون
+            $valid = $this->eligibleProducts($seller->sellerProfile->id)
+                ->whereIn('id', $ids)
                 ->pluck('id')->all();
 
             if (count($valid) !== count($ids)) {
@@ -101,19 +112,19 @@ class ShowcaseService
 
             // إنشاء الحجز أولاً للحصول على معرّفه (يلزم كمصدر لقيد الدفتر)
             $s = Showcase::create([
-                'slot_id'            => $slot->id,
-                'seller_id'          => $seller->sellerProfile->id,
-                'title'              => $d['title'],
-                'subtitle'           => $d['subtitle'] ?? null,
-                'gradient_colors'    => $colors,
+                'slot_id' => $slot->id,
+                'seller_id' => $seller->sellerProfile->id,
+                'title' => $d['title'],
+                'subtitle' => $d['subtitle'] ?? null,
+                'gradient_colors' => $colors,
                 'gradient_direction' => $d['gradient_direction'],
-                'text_color'         => $text,
-                'text_hex'           => $hex,
-                'background_image'   => $bg,
-                'start_date'         => $start,
-                'end_date'           => $end,
-                'amount'             => $q['amount'],
-                'status'             => 'pending_review',
+                'text_color' => $text,
+                'text_hex' => $hex,
+                'background_image' => $bg,
+                'start_date' => $start,
+                'end_date' => $end,
+                'amount' => $q['amount'],
+                'status' => 'pending_review',
             ]);
 
             // الدفع من المحفظة
@@ -206,9 +217,9 @@ class ShowcaseService
     private function notifySeller(Showcase $s, string $type, string $message): void
     {
         if ($s->seller && $s->seller->user) {
-            \App\Models\AppNotification::send(
+            AppNotification::send(
                 $s->seller->user->id,
-                'showcase_' . $type,
+                'showcase_'.$type,
                 $type === 'approved' ? 'تمت الموافقة على عرضك' : 'تم رفض عرضك',
                 $message,
                 null

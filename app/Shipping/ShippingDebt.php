@@ -6,6 +6,7 @@ use App\Models\AppNotification;
 use App\Models\Order;
 use App\Models\Shipment;
 use App\Models\User;
+use App\Services\PaymentRefunds;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,14 +20,17 @@ class ShippingDebt
     /**
      * يسجّل رفض طرد مرة واحدة: يُلغى الطرد (فتعود كمياته ولا يُحسب ثمنه على الزبون)
      * وتُضاف أجرة شحنه ديناً على الزبون. إن كان الطرد الوحيد في الطلب أُلغي الطلب كله.
+     * طلب مدفوع: الأجرة تُقتطع مما دُفع بالبطاقة (وما لا تغطيه يصير ديناً)، وإن أُلغي الطلب كله
+     * دخل باقي مبلغ البطاقة قائمة «تحتاج استرجاعاً» وأُبلغ المدير.
      *
-     * @return int الدين المضاف (صفر لطلب كان مدفوعاً)
+     * @return int الدين المضاف (صفر لطلب مدفوع غطّت بطاقته الأجرة)
      *
      * @throws \DomainException
      */
     public function recordRefusal(Shipment $parcel): int
     {
-        $added = DB::transaction(function () use ($parcel) {
+        $toRefund = null;
+        $added = DB::transaction(function () use ($parcel, &$toRefund) {
             $order = Order::whereKey($parcel->order_id)->lockForUpdate()->firstOrFail();
             $locked = Shipment::whereKey($parcel->id)->lockForUpdate()->firstOrFail();
             if ($locked->refused_at) {
@@ -38,9 +42,15 @@ class ShippingDebt
 
             $locked->update(['refused_at' => now()]);
             $order->update(['refused_at' => $order->refused_at ?? now()]);
-            $debt = $order->payment_status === 'paid' ? 0 : (int) max($locked->shipping_cost, $locked->shipping_fee);
+            $last = $order->shipments()->open()->whereKeyNot($locked->id)->doesntExist();
+            $paid = $order->payment_status === 'paid';
+            $kept = app(ParcelService::class)->refusalKeep($order, $locked, partial: ! $last);
+            $debt = (int) max($locked->shipping_cost, $locked->shipping_fee) - $kept;
             app(ParcelService::class)->change($locked, 'cancelled');
             app(SellerCashSettlement::class)->payRefusedDelivery($order, $locked);
+            if ($paid && $last) {
+                $toRefund = app(PaymentRefunds::class)->queueRefusedOrder($order->refresh(), (int) $order->total - $kept, $kept);
+            }
 
             $user = User::whereKey($order->user_id)->lockForUpdate()->firstOrFail();
             $until = now()->addDays(self::COD_BLOCK_DAYS);
@@ -52,6 +62,9 @@ class ShippingDebt
             return $debt;
         });
 
+        if ($toRefund) {
+            PaymentRefunds::alertAdmins($toRefund);
+        }
         $order = $parcel->order()->first();
         if ($parcel->delivery_mode === 'pickup') {
             AppNotification::send($order->user_id, 'order_refused', 'أُلغي طرد لم تستلمه',

@@ -79,6 +79,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        // القيمة الجديدة لا توجد في القائمة القديمة: تصير «تسوية» بدل أن يفشل التضييق
+        DB::table('wallet_transactions')->where('reason', 'withdrawal_reversal')->update(['reason' => 'adjustment']);
         DB::statement("ALTER TABLE wallet_transactions MODIFY reason ENUM('order_earning','withdrawal','adjustment','story_fee') NOT NULL");
 
         Schema::table('withdrawal_requests', function (Blueprint $t) {
@@ -114,7 +116,7 @@ return new class extends Migration
         }
         try {
             return Crypt::decryptString($value);
-        } catch (\Throwable) {
+        } catch (Throwable) {
             return $value;
         }
     }

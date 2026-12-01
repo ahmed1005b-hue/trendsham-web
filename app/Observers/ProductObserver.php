@@ -24,9 +24,25 @@ class ProductObserver
         }
     }
 
+    /**
+     * تنبيه متابعي المتجر بعد إرسال الرد: موافقة المدير لا تنتظر المرور على كل المتابعين
+     * (afterResponse لا يحتاج عامل طوابير).
+     */
     private function notifyFollowers(Product $product): void
     {
-        if (! $product->isLive() || ! $product->vendor?->isApproved()) {
+        if (! $product->isLive()) {
+            return;
+        }
+
+        $id = $product->id;
+        dispatch(fn () => app(self::class)->sendNewProductNotices($id))->afterResponse();
+    }
+
+    /** يرسل «منتج جديد» لكل متابع مرة واحدة، إن بقي المنتج ظاهراً حتى لحظة الإرسال. */
+    public function sendNewProductNotices(int $productId): void
+    {
+        $product = Product::with('vendor')->find($productId);
+        if (! $product || ! $product->isLive()) {
             return;
         }
 

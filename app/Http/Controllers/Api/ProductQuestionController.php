@@ -53,7 +53,7 @@ class ProductQuestionController extends Controller
                 'product_question',
                 "سؤال جديد على: {$product->name}",
                 mb_substr($validated['question'], 0, 120),
-                null,
+                route('seller.questions.index'),
             );
         }
 
@@ -93,7 +93,7 @@ class ProductQuestionController extends Controller
                     'product_question_answer',
                     "{$from} أجاب على سؤالك",
                     mb_substr($validated['answer'], 0, 120),
-                    null,
+                    route('products.show', $question->product),
                 );
             }
 
@@ -122,23 +122,7 @@ class ProductQuestionController extends Controller
      */
     public function toggleHelpful(Request $request, ProductQuestion $question)
     {
-        $user = $request->user();
-
-        $helpful = DB::transaction(function () use ($question, $user) {
-            $question = ProductQuestion::query()->whereKey($question->id)->lockForUpdate()->firstOrFail();
-
-            $existing = $question->helpfulVotes()->where('user_id', $user->id)->first();
-
-            if ($existing) {
-                $existing->delete();
-                $question->decrement('helpful_count');
-            } else {
-                $question->helpfulVotes()->create(['user_id' => $user->id]);
-                $question->increment('helpful_count');
-            }
-
-            return $existing === null;
-        });
+        $helpful = $question->toggleHelpfulFor($request->user());
 
         return response()->json([
             'is_helpful' => $helpful,

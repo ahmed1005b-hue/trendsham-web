@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
-@section('title', __('categories.'.$category->name).' - تريندشام')
+@section('title', $category->translatedName().' - تريندشام')
 
 @section('content')
 <div class="container ts-browse-page">
     <header class="ts-browse-heading">
         <div>
             <p class="ts-browse-kicker"><i class="bi bi-grid" aria-hidden="true"></i> تصفّح حسب الفئة</p>
-            <h1 translate="no">{{ __('categories.'.$category->name) }}</h1>
+            <h1 translate="no">{{ $category->translatedName() }}</h1>
             <p class="ts-browse-summary">{{ number_format($products->total()) }} منتج ضمن هذا القسم</p>
         </div>
         <a href="{{ route('home') }}" class="ts-browse-back">

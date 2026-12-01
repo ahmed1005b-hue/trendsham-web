@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\CartItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
-use App\Models\StorefrontVisit;
 use App\Services\StorefrontAttribution;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -47,28 +46,14 @@ class CartController extends Controller
 
         $quantity = $validated['quantity'] ?? 1;
 
-        [$unitPrice, $originalUnitPrice] = CartItem::currentPrices($product, $variant);
-
         $stock = $variant ? $variant->stock_quantity : $product->stock_quantity;
         if ($stock < 1) {
             return $this->cartError($request, 'هذا المتغير غير متوفر حالياً.');
         }
 
-        $item = CartItem::firstOrNew([
-            'user_id' => $request->user()->id,
-            'product_id' => $product->id,
-            'variant_id' => $variant?->id,
-        ]);
-        if (! $item->exists || ! $this->visitBelongsToProduct($item, $product->vendor_id)) {
-            $token = $request->header(StorefrontAttribution::TOKEN_HEADER)
-                ?? $request->cookie('trendsham_store_visitor');
-            $item->storefront_visit_id = app(StorefrontAttribution::class)
-                ->resolveVisit($token, $product->vendor_id)?->id;
-        }
-        $item->quantity = min($stock, ($item->exists ? $item->quantity : 0) + $quantity);
-        $item->unit_price = $unitPrice;
-        $item->original_unit_price = $originalUnitPrice;
-        $item->save();
+        $token = $request->header(StorefrontAttribution::TOKEN_HEADER)
+            ?? $request->cookie('trendsham_store_visitor');
+        CartItem::addToCart($request->user()->id, $product, $variant, $quantity, $stock, $token);
 
         // الإضافة من غير مغادرة الصفحة (حركة «طيران» المنتج للسلة): نرجع العدد الجديد للشارة
         if ($request->expectsJson()) {
@@ -100,6 +85,10 @@ class CartController extends Controller
 
         $cartItem->loadMissing('product', 'variant');
         $stock = $cartItem->variant ? $cartItem->variant->stock_quantity : $cartItem->product->stock_quantity;
+        // نفدت الكمية: لا نحفظ كمية صفر، يبقى البند معلَّماً «غير متاح» حتى يحذفه العميل
+        if ($stock < 1) {
+            return back()->with('error', 'نفدت كمية هذا المنتج، احذفه من السلة أو انتظر توفره.');
+        }
         $cartItem->update([
             'quantity' => min($validated['quantity'], $stock),
         ]);
@@ -121,14 +110,5 @@ class CartController extends Controller
         $request->user()->cartItems()->delete();
 
         return back()->with('success', 'تم مسح السلة بالكامل.');
-    }
-
-    private function visitBelongsToProduct(CartItem $item, int $sellerProfileId): bool
-    {
-        return $item->storefront_visit_id !== null
-            && StorefrontVisit::query()
-                ->whereKey($item->storefront_visit_id)
-                ->where('seller_profile_id', $sellerProfileId)
-                ->exists();
     }
 }

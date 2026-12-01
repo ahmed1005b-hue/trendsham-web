@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Mail\PasswordResetMail;
 use App\Models\User;
+use App\Services\PasswordResetter;
 use App\Services\Sms\SmsService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -48,7 +51,7 @@ class PasswordResetController extends Controller
             $resetUrl = route('password.reset', ['token' => $token, 'email' => $user->email]);
 
             try {
-                Mail::to($user)->locale(app()->getLocale())->send(new \App\Mail\PasswordResetMail($user, $resetUrl));
+                Mail::to($user)->locale(app()->getLocale())->send(new PasswordResetMail($user, $resetUrl));
             } catch (\Throwable $e) {
                 return back()->withErrors(['email' => 'تعذّر إرسال البريد. تحقق من إعدادات SMTP (MAIL_PASSWORD).']);
             }
@@ -95,8 +98,7 @@ class PasswordResetController extends Controller
         $user = User::where('email', $validated['email'])->first();
         abort_unless($user, 404);
 
-        $user->update(['password' => $validated['password']]);
-
+        app(PasswordResetter::class)->reset($user, $validated['password'], viaEmailLink: true);
         DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();
 
         return redirect()->route('login')->with('status', 'تم تغيير كلمة السر، سجّل دخولك الآن.');
@@ -174,7 +176,7 @@ class PasswordResetController extends Controller
         }
 
         if (! Hash::check($code, $record['hash'])) {
-            Cache::put('password_reset_phone_code:'.$phone, $record, \Carbon\Carbon::parse($record['expires_at']));
+            Cache::put('password_reset_phone_code:'.$phone, $record, Carbon::parse($record['expires_at']));
 
             return back()->withErrors(['code' => 'رمز التحقق غير صحيح أو منتهي الصلاحية.'])->withInput();
         }
@@ -244,7 +246,7 @@ class PasswordResetController extends Controller
         $user = User::phoneIs($phone)->first();
         abort_unless($user, 404);
 
-        $user->update(['password' => $validated['password']]);
+        app(PasswordResetter::class)->reset($user, $validated['password']);
 
         // حذف التوكن بعد الاستخدام
         Cache::forget('password_reset_phone_token:'.$token);

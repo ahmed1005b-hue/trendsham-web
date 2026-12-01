@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -31,5 +32,11 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('social_accounts');
+
+        // الهاتف إلزامي من جديد: الحسابات بلا هاتف تأخذ قيمة فريدة مؤقتة بدل أن يفشل الرجوع
+        DB::table('users')->whereNull('phone')->update(['phone' => DB::raw("CONCAT('no-phone-', id)")]);
+        Schema::table('users', function (Blueprint $table) {
+            $table->string('phone')->nullable(false)->change();
+        });
     }
 };

@@ -132,6 +132,9 @@ class WithdrawalRequest extends Model
             'processed_at' => $this->processed_at?->toISOString(),
             // حساب استلام أُضيف حديثاً: يتأكد المدير قبل التحويل (قد يكون الحساب سُرق)
             'method_recently_added' => $this->methodRecentlyAdded(),
+            // زر توثيق حساب الاستلام في التطبيق (نفس زر صفحة السحوبات في الموقع)
+            'payment_method_id' => $this->payment_method_id,
+            'payment_method_verified' => $this->paymentMethod ? (bool) $this->paymentMethod->is_verified : null,
         ];
     }
 

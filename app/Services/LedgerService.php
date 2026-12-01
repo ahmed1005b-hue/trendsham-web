@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Accounting\LedgerType;
 use App\Models\LedgerEntry;
 use App\Models\SellerAccount;
+use App\Models\SellerProfile;
 use Illuminate\Support\Facades\DB;
 
 class LedgerService
@@ -24,7 +25,7 @@ class LedgerService
         ?int $createdBy = null,
         ?int $reversesEntryId = null,
     ): LedgerEntry {
-        $debit  = round($debit, 2);
+        $debit = round($debit, 2);
         $credit = round($credit, 2);
 
         if (($debit > 0) === ($credit > 0)) {
@@ -123,20 +124,30 @@ class LedgerService
         return $this->post($sellerId, LedgerType::COUPON_SHIPPING_REVERSAL, 0, $amount, $desc, 'coupon_redemption', $redemptionId);
     }
 
-    /** تسوية يدوية من المدير، سببها إلزامي. */
+    /**
+     * تسوية يدوية من المدير، سببها إلزامي. تتحرك محفظة البائع بنفس المبلغ في نفس المعاملة
+     * (كانت تُقيَّد في الدفتر وحده: لا يُسحب ما أُضيف ولا يُحصَّل ما خُصم).
+     */
     public function adjustment(int $sellerId, string $direction, float $amount, string $reason, int $adminId): LedgerEntry
     {
         abort_if(mb_strlen(trim($reason)) < 5, 422, 'سبب التسوية مطلوب (5 أحرف على الأقل).');
 
-        return $this->post(
-            $sellerId,
-            LedgerType::ADJUSTMENT,
-            $direction === 'debit' ? $amount : 0,
-            $direction === 'credit' ? $amount : 0,
-            'تسوية: ' . trim($reason),
-            null,
-            null,
-            $adminId
-        );
+        return DB::transaction(function () use ($sellerId, $direction, $amount, $reason, $adminId) {
+            $wallet = SellerProfile::where('user_id', $sellerId)->first()?->walletOrCreate();
+            $wallet?->applyTransaction($direction === 'credit' ? 'credit' : 'debit', (int) round($amount * 100), 'adjustment', [
+                'note' => 'تسوية: '.trim($reason),
+            ]);
+
+            return $this->post(
+                $sellerId,
+                LedgerType::ADJUSTMENT,
+                $direction === 'debit' ? $amount : 0,
+                $direction === 'credit' ? $amount : 0,
+                'تسوية: '.trim($reason),
+                null,
+                null,
+                $adminId
+            );
+        });
     }
 }

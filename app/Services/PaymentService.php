@@ -200,6 +200,8 @@ class PaymentService
 
                 if ($order) {
                     $order->update(['payment_status' => 'paid']);
+                    // دُفع قبل التسليم (تأكيد المدير لطلب دفع عند الاستلام): لا يُحصَّل من الزبون شيء عند الباب
+                    $order->shipments()->open()->where('status', '!=', 'delivered')->update(['cod_amount' => 0]);
                     $notifyPaid = $order;
                     if ($wasAwaitingPayment) {
                         $releasedToSellers = $order;

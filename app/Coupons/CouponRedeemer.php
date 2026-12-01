@@ -5,6 +5,9 @@ namespace App\Coupons;
 use App\Coupons\Models\CouponCampaign;
 use App\Coupons\Models\CouponRedemption;
 use App\Coupons\Models\CustomerCoupon;
+use App\Loyalty\LoyaltyLedger;
+use App\Loyalty\Models\LoyaltyTransaction;
+use App\Loyalty\PointsCouponIssuer;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -89,6 +92,13 @@ class CouponRedeemer
         $coupon = CustomerCoupon::whereKey($redemption->customer_coupon_id)->lockForUpdate()->first();
         if ($coupon && $coupon->status === 'used') {
             $coupon->update(['status' => $coupon->isExpired() ? 'expired' : 'available', 'used_at' => null]);
+            // كوبون نقاط عاد منتهياً: لن تلتقطه مهمة الإرجاع اليومية (تبحث عن «متاح»)، فتعود نقاطه الآن
+            if ($coupon->status === 'expired' && $coupon->source === PointsCouponIssuer::SOURCE) {
+                $debit = LoyaltyTransaction::where('type', LoyaltyTransaction::REDEEM_COUPON)->where('customer_coupon_id', $coupon->id)->first();
+                if ($debit) {
+                    app(LoyaltyLedger::class)->restoreAllocations($debit);
+                }
+            }
         }
 
         CouponCampaign::whereKey($redemption->campaign_id)->where('redeemed_count', '>', 0)->decrement('redeemed_count');
