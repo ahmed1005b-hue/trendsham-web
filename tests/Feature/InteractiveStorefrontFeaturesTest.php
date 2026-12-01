@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendNewProductNotices;
 use App\Models\AppNotification;
 use App\Models\Category;
 use App\Models\Conversation;
@@ -15,6 +16,7 @@ use App\Models\User;
 use App\Services\BusinessHoursStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -103,6 +105,24 @@ class InteractiveStorefrontFeaturesTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_new_product_notices_go_to_a_queued_job_that_sends_once(): void
+    {
+        $store = $this->makeStore();
+        $customer = User::factory()->create(['role' => 'customer']);
+        $store->followers()->create(['user_id' => $customer->id]);
+        $product = $this->makeProduct($store, 'منتج جديد', 12000, 4, false);
+
+        Queue::fake();
+        $product->update(['admin_approved_at' => now()]);
+        Queue::assertPushed(SendNewProductNotices::class, fn (SendNewProductNotices $job) => $job->productId === $product->id);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $customer->id, 'type' => 'store_new_product']);
+
+        // تشغيل العملية مرتين (إعادة بعد فشل) لا يكرر التنبيه
+        (new SendNewProductNotices($product->id))->handle();
+        (new SendNewProductNotices($product->id))->handle();
+        $this->assertSame(1, AppNotification::where('user_id', $customer->id)->where('type', 'store_new_product')->count());
+    }
+
     public function test_followers_are_notified_once_when_a_product_goes_public_and_on_offer(): void
     {
         $store = $this->makeStore();
@@ -113,7 +133,6 @@ class InteractiveStorefrontFeaturesTest extends TestCase
 
         $product->update(['admin_approved_at' => now()]);
         $product->update(['name' => 'تم تعديل العنوان']);
-        $this->app->terminate();   // التنبيه يُرسل بعد الرد
         $this->assertSame(1, AppNotification::where('user_id', $customer->id)->where('type', 'store_new_product')->count());
         $this->assertSame('أضاف المتجر منتجاً جديداً. اكتشفه الآن.', AppNotification::where('type', 'store_new_product')->first()->body);
 

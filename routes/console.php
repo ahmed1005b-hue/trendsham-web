@@ -43,6 +43,8 @@ Schedule::command('ledger:reconcile')->dailyAt('03:00');
 Schedule::command('accounts:purge-closed')->dailyAt('04:00')->withoutOverlapping();
 // نقاط الولاء: انتهاء الصلاحية وإرجاع كوبونات النقاط المنتهية والتنبيهات
 Schedule::command('loyalty:daily')->dailyAt('02:30');
+// العمليات المنفصلة (مثل تنبيه متابعي المتجر بمنتج جديد): تُعالَج كل دقيقة ثم يتوقف العامل
+Schedule::command('queue:work --stop-when-empty --tries=3 --max-time=55')->everyMinute()->withoutOverlapping();
 // الإشعارات الجماعية المستحقة (المؤجلة ليلاً إلى 09:00)
 Schedule::command('notifications:send-broadcasts')->everyMinute()->withoutOverlapping();
 // المرتجعات: تصعيد الطلبات المتأخرة وإغلاق المنتهية مهلتها
