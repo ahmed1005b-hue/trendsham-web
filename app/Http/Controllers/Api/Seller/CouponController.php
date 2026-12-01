@@ -3,14 +3,12 @@
 namespace App\Http\Controllers\Api\Seller;
 
 use App\Coupons\CouponPresenter;
-use App\Coupons\FollowerIssuer;
 use App\Coupons\Models\CouponCampaign;
 use App\Coupons\SellerCampaignWriter;
 use App\Coupons\SellerCouponStats;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Product;
-use App\Models\SellerProfile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -28,7 +26,7 @@ class CouponController extends Controller
         return response()->json([
             'data' => $page->getCollection()->map(fn (CouponCampaign $c) => $this->present($c))->values(),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
-            'block_reason' => $this->blockReason($seller),
+            'block_reason' => SellerCampaignWriter::blockReason($seller),
             'review_above_percent' => CouponCampaign::REVIEW_ABOVE_PERCENT,
             'max_percent' => SellerCampaignWriter::MAX_PERCENT,
             'followers_count' => $seller->followers()->count(),
@@ -68,21 +66,15 @@ class CouponController extends Controller
     public function store(Request $request): JsonResponse
     {
         $seller = $request->user()->sellerProfile;
-        if ($reason = $this->blockReason($seller)) {
+        if ($reason = SellerCampaignWriter::blockReason($seller)) {
             return response()->json(['message' => $reason], 403);
         }
 
         $data = $request->validate(SellerCampaignWriter::rules($seller), SellerCampaignWriter::messages());
-        $campaign = $this->writer->create($data, $seller, $request->user());
-
-        if ($campaign->status === 'active') {
-            app(FollowerIssuer::class)->activate($campaign);
-        }
+        $campaign = $this->writer->publish($data, $seller, $request->user());
 
         return response()->json([
-            'message' => $campaign->status === 'pending_review'
-                ? __('حُفظ الكوبون، وهو بانتظار موافقة الإدارة لأن الخصم أكثر من :p%.', ['p' => CouponCampaign::REVIEW_ABOVE_PERCENT])
-                : __('الكوبون يعمل الآن ويظهر في صفحة متجرك.'),
+            'message' => SellerCampaignWriter::createdMessage($campaign),
             'data' => $this->present($campaign->fresh(['seller', 'targets'])),
         ], 201);
     }
@@ -90,17 +82,11 @@ class CouponController extends Controller
     public function update(Request $request, CouponCampaign $campaign): JsonResponse
     {
         abort_unless(Gate::allows('manage', $campaign), 404);
-        if (in_array($campaign->status, ['suspended', 'rejected'], true)) {
+        if (! SellerCampaignWriter::isEditable($campaign)) {
             return response()->json(['message' => __('لا يمكن تعديل كوبون أوقفته أو رفضته الإدارة.')], 403);
         }
 
-        $data = $campaign->isLocked()
-            ? $request->validate([
-                'ends_at' => ['required', 'date', 'after:now', 'before_or_equal:'.now()->addYear()->toDateString()],
-                'total_limit' => ['required', 'integer', 'min:1', 'max:100000'],
-            ], SellerCampaignWriter::messages())
-            : $request->validate(SellerCampaignWriter::rules($request->user()->sellerProfile), SellerCampaignWriter::messages());
-
+        $data = $request->validate(SellerCampaignWriter::updateRules($campaign, $request->user()->sellerProfile), SellerCampaignWriter::messages());
         $campaign = $this->writer->update($campaign, $data);
 
         return response()->json([
@@ -114,17 +100,10 @@ class CouponController extends Controller
     {
         abort_unless(Gate::allows('manage', $campaign), 404);
 
-        if (! in_array($campaign->status, ['active', 'paused'], true)) {
-            return response()->json(['message' => match ($campaign->status) {
-                'suspended' => __('أوقفت الإدارة هذا الكوبون.').' '.$campaign->review_note,
-                'rejected' => __('رفضت الإدارة هذا الكوبون.').' '.$campaign->review_note,
-                default => __('الكوبون بانتظار موافقة الإدارة.'),
-            }], 422);
-        }
-
-        $campaign->update(['status' => $campaign->status === 'active' ? 'paused' : 'active']);
-        if ($campaign->status === 'active') {
-            app(FollowerIssuer::class)->activate($campaign);
+        try {
+            $this->writer->toggle($campaign);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
         }
 
         return response()->json([
@@ -137,22 +116,13 @@ class CouponController extends Controller
     {
         abort_unless(Gate::allows('manage', $campaign), 404);
 
-        if ($campaign->isLocked()) {
-            return response()->json(['message' => __('لا يمكن حذف كوبون جمعه عملاء. أوقفه بدلاً من ذلك.')], 422);
+        try {
+            $this->writer->delete($campaign);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        $campaign->delete();
-
         return response()->json(['message' => __('حُذف الكوبون.')]);
-    }
-
-    private function blockReason(SellerProfile $seller): ?string
-    {
-        return match (true) {
-            $seller->isSuspended() => __('متجرك موقوف حالياً، لذلك لا يمكنك إنشاء كوبونات.'),
-            ! $seller->isIdentityVerified() => __('لا يمكنك إنشاء كوبونات قبل توثيق متجرك وموافقة الإدارة عليه.'),
-            default => null,
-        };
     }
 
     /** @return array<string, mixed> */

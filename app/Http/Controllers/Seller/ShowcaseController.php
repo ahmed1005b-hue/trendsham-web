@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
-use App\Models\Product;
 use App\Models\Showcase;
 use App\Models\ShowcaseSlot;
 use App\Services\ShowcaseService;
@@ -68,21 +67,7 @@ class ShowcaseController extends Controller
     /** إنشاء الحجز */
     public function store(Request $r)
     {
-        $data = $r->validate([
-            'slot_id' => 'required|integer|exists:showcase_slots,id,deleted_at,NULL',
-            'start_date' => 'required|date|after_or_equal:today',
-            'end_date' => 'required|date|after_or_equal:start_date',
-            'title' => 'required|string|max:60',
-            'subtitle' => 'nullable|string|max:100',
-            'gradient_colors' => 'required|array|min:2|max:3',
-            'gradient_colors.*' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'gradient_direction' => 'required|in:vertical,horizontal,diagonal',
-            'text_color_hex' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'background_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072|dimensions:min_width=600,min_height=200',   // لون الخط يختاره البائع
-            // The selected slot applies its configured min/max product limits in ShowcaseService.
-            'product_ids' => 'required|array',
-            'product_ids.*' => 'integer',
-        ]);
+        $data = $r->validate(ShowcaseService::bookingRules());
 
         try {
             $showcase = $this->svc->create($r->user(), $data);
@@ -152,11 +137,7 @@ class ShowcaseController extends Controller
     /** API: معاينة حية للألوان */
     public function previewColors(Request $r)
     {
-        $r->validate([
-            'gradient_colors' => 'required|array|min:2|max:3',
-            'gradient_colors.*' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'gradient_direction' => 'required|in:vertical,horizontal,diagonal',
-        ]);
+        $r->validate(ShowcaseService::colorRules());
 
         $result = ColorContrast::pick($r->gradient_colors);
         $isLight = $result[0] === 'light'; // pick() يعيد 'light' أو 'dark' (نص، وليس قيمة منطقية)

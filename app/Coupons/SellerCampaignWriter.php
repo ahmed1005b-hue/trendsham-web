@@ -77,6 +77,91 @@ class SellerCampaignWriter
         ];
     }
 
+    /** قواعد التعديل: كل الحقول قبل أول جمع، وبعده النهاية والعدد فقط. */
+    public static function updateRules(CouponCampaign $campaign, SellerProfile $seller): array
+    {
+        if (! $campaign->isLocked()) {
+            return self::rules($seller);
+        }
+
+        return [
+            'ends_at' => ['required', 'date', 'after:now', 'before_or_equal:'.now()->addYear()->toDateString()],
+            'total_limit' => ['required', 'integer', 'min:1', 'max:100000'],
+        ];
+    }
+
+    /** سبب منع البائع من إنشاء كوبون، أو null إن كان مسموحاً. */
+    public static function blockReason(SellerProfile $seller): ?string
+    {
+        return match (true) {
+            $seller->isSuspended() => __('متجرك موقوف حالياً، لذلك لا يمكنك إنشاء كوبونات.'),
+            ! $seller->isIdentityVerified() => __('لا يمكنك إنشاء كوبونات قبل توثيق متجرك وموافقة الإدارة عليه.'),
+            default => null,
+        };
+    }
+
+    /** ما أوقفته الإدارة أو رفضته لا يعدّله البائع. */
+    public static function isEditable(CouponCampaign $campaign): bool
+    {
+        return ! in_array($campaign->status, ['suspended', 'rejected'], true);
+    }
+
+    /** رسالة البائع بعد الإنشاء: يعمل الآن، أو ينتظر موافقة الإدارة. */
+    public static function createdMessage(CouponCampaign $campaign): string
+    {
+        return $campaign->status === 'pending_review'
+            ? __('حُفظ الكوبون، وهو بانتظار موافقة الإدارة لأن الخصم أكثر من :p%.', ['p' => CouponCampaign::REVIEW_ABOVE_PERCENT])
+            : __('الكوبون يعمل الآن ويظهر في صفحة متجرك.');
+    }
+
+    /** إنشاء كوبون البائع وإرساله لمتابعيه فوراً إن كان يعمل (لا ينتظر مراجعة). */
+    public function publish(array $data, SellerProfile $seller, User $by): CouponCampaign
+    {
+        $campaign = $this->create($data, $seller, $by);
+        if ($campaign->status === 'active') {
+            app(FollowerIssuer::class)->activate($campaign);
+        }
+
+        return $campaign;
+    }
+
+    /**
+     * البائع يوقف ويشغّل كوبونه فقط؛ ما أوقفته الإدارة أو ينتظر مراجعتها ليس بيده.
+     *
+     * @throws \DomainException برسالة للبائع
+     */
+    public function toggle(CouponCampaign $campaign): CouponCampaign
+    {
+        if (! in_array($campaign->status, ['active', 'paused'], true)) {
+            throw new \DomainException(match ($campaign->status) {
+                'suspended' => __('أوقفت الإدارة هذا الكوبون.').' '.$campaign->review_note,
+                'rejected' => __('رفضت الإدارة هذا الكوبون.').' '.$campaign->review_note,
+                default => __('الكوبون بانتظار موافقة الإدارة.'),
+            });
+        }
+
+        $campaign->update(['status' => $campaign->status === 'active' ? 'paused' : 'active']);
+        if ($campaign->status === 'active') {
+            app(FollowerIssuer::class)->activate($campaign);
+        }
+
+        return $campaign;
+    }
+
+    /**
+     * حذف كوبون لم يجمعه أحد بعد.
+     *
+     * @throws \DomainException برسالة للبائع
+     */
+    public function delete(CouponCampaign $campaign): void
+    {
+        if ($campaign->isLocked()) {
+            throw new \DomainException(__('لا يمكن حذف كوبون جمعه عملاء. أوقفه بدلاً من ذلك.'));
+        }
+
+        $campaign->delete();
+    }
+
     private static function minor($v): ?int
     {
         return $v === null || $v === '' ? null : (int) round(((float) $v) * 100);

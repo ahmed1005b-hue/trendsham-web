@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\Admin\ShowcaseController as AdminShowcaseController
 use App\Http\Controllers\Api\Admin\StaffActivityController as AdminStaffActivityController;
 use App\Http\Controllers\Api\Admin\StatementController as AdminStatementController;
 use App\Http\Controllers\Api\Admin\StoryController as AdminStoryController;
+use App\Http\Controllers\Api\Admin\SupportAccessController as StaffSupportAccessApiController;
 use App\Http\Controllers\Api\Admin\SupportController as ApiAdminSupportController;
 use App\Http\Controllers\Api\Admin\TrashController as AdminTrashController;
 use App\Http\Controllers\Api\Admin\TwoFactorController as AdminTwoFactorController;
@@ -145,6 +146,8 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/invitations/{token}/accept', [InvitationController::class, 'accept'])->middleware('throttle:10,1');
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+        // الخروج من لوحة متجر فتحها فريق الدعم (GuardApiSupportAccess يُغلق توكن «وضع الدعم»)
+        Route::post('/support-access/leave', [StaffSupportAccessApiController::class, 'leave'])->name('api.support-access.leave');
         Route::get('/auth/me', [AuthController::class, 'me']);
 
         Route::post('/stores/{sellerProfile}/follow', [StoreFollowController::class, 'toggle']);
@@ -368,6 +371,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/support/{conversation}/message', [ApiAdminSupportController::class, 'sendMessage']);
             Route::post('/support/{conversation}/close', [ApiAdminSupportController::class, 'close']);
             Route::post('/support/{conversation}/reopen', [ApiAdminSupportController::class, 'reopen']);
+            Route::post('/stores/{store}/support-access', [StaffSupportAccessApiController::class, 'enter'])->name('api.employee.support-access.enter');
         });
 
         Route::middleware('employee.section:chats')->group(function () {
@@ -490,6 +494,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/support/{conversation}/message', [ApiAdminSupportController::class, 'sendMessage'])->name('api.admin.support.message');
         Route::post('/support/{conversation}/close', [ApiAdminSupportController::class, 'close'])->name('api.admin.support.close');
         Route::post('/support/{conversation}/reopen', [ApiAdminSupportController::class, 'reopen'])->name('api.admin.support.reopen');
+        Route::post('/stores/{store}/support-access', [StaffSupportAccessApiController::class, 'enter'])->name('api.admin.support-access.enter');
 
         // الشحن والدفع على الطلب
         Route::get('/shipping-companies', [AdminShippingController::class, 'companies']);

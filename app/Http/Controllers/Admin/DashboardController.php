@@ -4,12 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Coupons\Models\CouponCampaign;
 use App\Http\Controllers\Controller;
-use App\Models\AppNotification;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Product;
-use App\Models\SellerIdentityReview;
 use App\Models\SellerProfile;
 use App\Models\Showcase;
 use App\Models\StaffConversation;
@@ -17,8 +15,8 @@ use App\Models\User;
 use App\Models\WithdrawalRequest;
 use App\Returns\Models\ReturnRequest;
 use App\Services\AdminAnalyticsService;
+use App\Services\SellerIdentityReviewer;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class DashboardController extends Controller
 {
@@ -93,92 +91,16 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function approveSeller(Request $request, SellerProfile $sellerProfile)
+    public function approveSeller(Request $request, SellerProfile $sellerProfile, SellerIdentityReviewer $reviewer)
     {
-        abort_if($sellerProfile->isSuspended(), 409, __('المتجر موقوف. أعد تفعيله أولاً من صفحة البائعين، ثم راجع هويته.'));
-        $hasDocument = $sellerProfile->identity_document_path
-            && Storage::disk('identity_documents')->exists($sellerProfile->identity_document_path);
-        abort_if(! $hasDocument, 422, 'يجب استلام وثيقة هوية صالحة قبل اعتماد المتجر/الهوية.');
-
-        $validated = $request->validate([
-            'internal_note' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        $previousStatus = $sellerProfile->status;
-        $sellerProfile->update([
-            'status' => 'approved',
-            'rejection_reason' => null,
-            'identity_verified_at' => now(),
-        ]);
-
-        SellerIdentityReview::record($sellerProfile, 'approved', [
-            'admin_id' => $request->user()->id,
-            'previous_status' => $previousStatus,
-            'reason' => null,
-            'internal_note' => $validated['internal_note'] ?? null,
-            'ip_address' => $request->ip(),
-            'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
-        ]);
-
-        AppNotification::send(
-            $sellerProfile->user_id,
-            'seller_approved',
-            'تم اعتماد هوية متجرك!',
-            'تمت مراجعة الهوية واعتماد متجرك. يمكنك المتابعة بالبيع بثقة أكبر أمام العملاء.',
-            route('seller.dashboard')
-        );
+        $reviewer->approve($request, $sellerProfile);
 
         return back()->with('success', 'تم اعتماد الهوية/المتجر وإرسال إشعار للبائع.');
     }
 
-    public function rejectSeller(Request $request, SellerProfile $sellerProfile)
+    public function rejectSeller(Request $request, SellerProfile $sellerProfile, SellerIdentityReviewer $reviewer)
     {
-        abort_if($sellerProfile->isSuspended(), 409, __('المتجر موقوف. أعد تفعيله أولاً من صفحة البائعين، ثم راجع هويته.'));
-        $validated = $request->validate([
-            'reason' => ['nullable', 'string', 'max:255'],
-            'reason_code' => ['nullable', 'string', 'max:64'],
-            'internal_note' => ['nullable', 'string', 'max:500'],
-        ]);
-        $reasons = [
-            'unclear' => 'الوثيقة غير واضحة أو مقصوصة.',
-            'incomplete' => 'الوثيقة ناقصة أو الوجه الخلفي مطلوب.',
-            'expired' => 'الوثيقة منتهية أو غير صالحة.',
-            'mismatch' => 'بيانات الهوية لا تطابق بيانات المتجر/المالك.',
-            'unreadable' => 'الملف غير قابل للقراءة؛ يرجى رفع صورة أو PDF أوضح.',
-            'other' => '',
-        ];
-        $reason = trim((string) ($validated['reason'] ?? ''));
-        if ($reason === '' && isset($reasons[$validated['reason_code'] ?? ''])) {
-            $reason = $reasons[$validated['reason_code']];
-        }
-        if ($reason === '') {
-            return back()->withErrors(['reason' => 'اختر سبباً جاهزاً أو اكتب سبب طلب إعادة الإرسال.']);
-        }
-
-        $previousStatus = $sellerProfile->status;
-        $legacyApproved = $sellerProfile->status === 'approved' && ! filled($sellerProfile->identity_verified_at);
-        $sellerProfile->update([
-            'status' => $legacyApproved ? 'approved' : 'rejected',
-            'rejection_reason' => $reason,
-            'identity_verified_at' => null,
-        ]);
-
-        SellerIdentityReview::record($sellerProfile, $legacyApproved ? 'reupload_requested' : 'rejected', [
-            'admin_id' => $request->user()->id,
-            'previous_status' => $previousStatus,
-            'reason' => $reason,
-            'internal_note' => $validated['internal_note'] ?? null,
-            'ip_address' => $request->ip(),
-            'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
-        ]);
-
-        AppNotification::send(
-            $sellerProfile->user_id,
-            'seller_rejected',
-            'مطلوب إعادة إرسال وثيقة هوية المتجر',
-            $reason.' يرجى رفع وثيقة واضحة من صفحة التحقق.',
-            route('seller.identity-verification.create')
-        );
+        $legacyApproved = $reviewer->reject($request, $sellerProfile);
 
         return back()->with('success', $legacyApproved
             ? 'تم طلب إعادة إرسال هوية من البائع القديم مع إبقاء المتجر نشطاً.'

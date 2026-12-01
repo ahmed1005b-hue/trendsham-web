@@ -66,7 +66,10 @@ class OrderController extends Controller
                     ])->values(),
                     'image' => $first?->product?->primaryImage?->thumb_url,
                     'is_late' => in_array($parcel->status, ['pending', 'processing'], true) && $order->created_at->lte($lateBefore),
-                    'next_statuses' => $this->orders->nextStatuses($order, $vendor),
+                    'next_statuses' => $next = $this->orders->nextStatuses($order, $vendor),
+                    // اسم كل حالة تالية بلغة المستخدم (الاستلام من المحل: «جاهز للاستلام»)، كتفاصيل الطلب
+                    'next_status_labels' => collect($next)
+                        ->mapWithKeys(fn (string $s) => [$s => __(Shipment::labelFor($s, $parcel->delivery_mode))]),
                     'can_print_label' => ! in_array($parcel->status, Shipment::CLOSED, true),
                 ];
             })->values(),

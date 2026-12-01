@@ -58,20 +58,7 @@ class ShowcaseController extends Controller
     /** POST /api/v1/seller/showcases */
     public function store(Request $r)
     {
-        $data = $r->validate([
-            'slot_id' => 'required|integer|exists:showcase_slots,id,deleted_at,NULL',
-            'start_date' => 'required|date|after_or_equal:today',
-            'end_date' => 'required|date|after_or_equal:start_date',
-            'title' => 'required|string|max:60',
-            'subtitle' => 'nullable|string|max:100',
-            'gradient_colors' => 'required|array|min:2|max:3',
-            'gradient_colors.*' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'gradient_direction' => 'required|in:vertical,horizontal,diagonal',
-            'text_color_hex' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'background_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072|dimensions:min_width=600,min_height=200',   // لون الخط يختاره البائع
-            'product_ids' => 'required|array|min:5|max:10',
-            'product_ids.*' => 'integer',
-        ]);
+        $data = $r->validate(ShowcaseService::bookingRules());
 
         $s = $this->svc->create($r->user(), $data);
 

@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\SellerProfile;
 use App\Models\User;
 use App\Services\SellerAccountService;
+use App\Services\SellerIdentityReviewer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class SellerController extends Controller
@@ -82,30 +82,9 @@ class SellerController extends Controller
         return back()->with('success', 'تم تحديث نسبة عمولة البائع.');
     }
 
-    public function identityDocument(Request $request, SellerProfile $sellerProfile)
+    public function identityDocument(Request $request, SellerProfile $sellerProfile, SellerIdentityReviewer $reviewer)
     {
-        $side = $request->query('side', 'front');
-        $path = $side === 'back' ? $sellerProfile->identity_document_back_path : $sellerProfile->identity_document_path;
-        $disk = Storage::disk('identity_documents');
-        abort_unless(
-            in_array($side, ['front', 'back'], true)
-                && $path
-                && str_starts_with($path, 'seller-identities/')
-                && $disk->exists($path),
-            404
-        );
-        $mimeType = (string) ($disk->mimeType($path) ?: 'application/octet-stream');
-        abort_unless(in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], true), 404);
-        $ext = $mimeType === 'application/pdf' ? 'pdf' : (pathinfo($path, PATHINFO_EXTENSION) ?: 'jpg');
-
-        $response = response()->file($disk->path($path));
-        $response->setPrivate();
-        $response->headers->set('Content-Type', $mimeType);
-        $response->headers->set('Content-Disposition', 'inline; filename="seller-identity-'.$side.'.'.$ext.'"');
-        $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
-        $response->headers->set('X-Content-Type-Options', 'nosniff');
-
-        return $response;
+        return $reviewer->documentResponse($request, $sellerProfile);
     }
 
     public function destroy(SellerProfile $sellerProfile)

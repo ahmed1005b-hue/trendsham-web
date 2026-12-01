@@ -5,15 +5,16 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductQuestionAnswerResource;
 use App\Http\Resources\ProductQuestionResource;
-use App\Models\AppNotification;
 use App\Models\Product;
 use App\Models\ProductQuestion;
+use App\Services\ProductQuestionService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class ProductQuestionController extends Controller
 {
+    public function __construct(private readonly ProductQuestionService $questions) {}
+
     /**
      * قائمة أسئلة المنتج مع أجوبتها - عامة لأي زائر (زي التقييمات).
      */
@@ -34,28 +35,7 @@ class ProductQuestionController extends Controller
      */
     public function store(Request $request, Product $product)
     {
-        abort_unless($product->isLive(), 404);
-
-        $validated = $request->validate([
-            'question' => ['required', 'string', 'min:5', 'max:1000'],
-        ]);
-
-        $question = $product->questions()->create([
-            'user_id' => $request->user()->id,
-            'question' => $validated['question'],
-        ]);
-
-        // إشعار البائع بسؤال جديد على أحد منتجاته.
-        $sellerUserId = $product->vendor?->user_id;
-        if ($sellerUserId && $sellerUserId !== $request->user()->id) {
-            AppNotification::send(
-                $sellerUserId,
-                'product_question',
-                "سؤال جديد على: {$product->name}",
-                mb_substr($validated['question'], 0, 120),
-                route('seller.questions.index'),
-            );
-        }
+        $question = $this->questions->ask($request, $product);
 
         return (new ProductQuestionResource($question->load(['user', 'answers'])))
             ->response()
@@ -68,37 +48,7 @@ class ProductQuestionController extends Controller
      */
     public function answer(Request $request, ProductQuestion $question)
     {
-        abort_unless($question->product->isLive(), 404);
-
-        $validated = $request->validate([
-            'answer' => ['required', 'string', 'min:2', 'max:1000'],
-        ]);
-
-        $user = $request->user();
-        $isSeller = $user->isSeller()
-            && $user->sellerProfile?->id === $question->product->vendor_id;
-
-        $answer = DB::transaction(function () use ($question, $user, $validated, $isSeller) {
-            $answer = $question->answers()->create([
-                'user_id' => $user->id,
-                'answer' => $validated['answer'],
-                'is_seller_answer' => $isSeller,
-            ]);
-
-            // إشعار صاحب السؤال بوجود رد (إن لم يكن هو نفسه المُجيب).
-            if ($question->user_id !== $user->id) {
-                $from = $isSeller ? 'البائع' : 'أحد العملاء';
-                AppNotification::send(
-                    $question->user_id,
-                    'product_question_answer',
-                    "{$from} أجاب على سؤالك",
-                    mb_substr($validated['answer'], 0, 120),
-                    route('products.show', $question->product),
-                );
-            }
-
-            return $answer;
-        });
+        $answer = $this->questions->answer($request, $question);
 
         return (new ProductQuestionAnswerResource($answer->load('user')))
             ->response()
@@ -122,7 +72,7 @@ class ProductQuestionController extends Controller
      */
     public function toggleHelpful(Request $request, ProductQuestion $question)
     {
-        $helpful = $question->toggleHelpfulFor($request->user());
+        $helpful = $this->questions->toggleHelpful($request->user(), $question);
 
         return response()->json([
             'is_helpful' => $helpful,

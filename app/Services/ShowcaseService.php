@@ -24,6 +24,34 @@ class ShowcaseService
 
     public function __construct(private ShowcaseWallet $wallet) {}
 
+    /** قواعد ألوان التدرّج (الحجز ومعاينة الألوان). */
+    public static function colorRules(): array
+    {
+        return [
+            'gradient_colors' => 'required|array|min:2|max:3',
+            'gradient_colors.*' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'gradient_direction' => 'required|in:vertical,horizontal,diagonal',
+        ];
+    }
+
+    /** قواعد حجز مساحة عرض (الموقع والتطبيق). عدد المنتجات حسب المساحة يُفحص في create(). */
+    public static function bookingRules(): array
+    {
+        return [
+            'slot_id' => 'required|integer|exists:showcase_slots,id,deleted_at,NULL',
+            'start_date' => 'required|date|after_or_equal:today',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'title' => 'required|string|max:60',
+            'subtitle' => 'nullable|string|max:100',
+            ...self::colorRules(),
+            // لون الخط يختاره البائع
+            'text_color_hex' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'background_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072|dimensions:min_width=600,min_height=200',
+            'product_ids' => 'required|array',
+            'product_ids.*' => 'integer',
+        ];
+    }
+
     /** يحسب عدد الأيام والمبلغ ويتحقق من حدود المساحة. */
     public function quote(ShowcaseSlot $slot, Carbon $start, Carbon $end): array
     {

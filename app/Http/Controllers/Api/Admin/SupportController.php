@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
+use App\Models\SellerSupportGrant;
 use App\Models\StaffConversation;
 use App\Models\StaffMessage;
+use App\Services\SellerSupportAccess;
 use App\Services\StaffActivityLog;
 use Illuminate\Http\Request;
 
@@ -16,12 +18,18 @@ class SupportController extends Controller
         $conversations = StaffConversation::with('vendor', 'messages')
             ->latest('last_message_at')
             ->get();
+        // متاجر سمح أصحابها لفريق الدعم بفتح لوحاتها (استعلام واحد للقائمة كلها)
+        $openStores = SellerSupportGrant::query()->active()
+            ->whereIn('seller_profile_id', $conversations->pluck('vendor_id')->unique())
+            ->pluck('seller_profile_id')
+            ->flip();
 
         return response()->json([
-            'conversations' => $conversations->map(function ($c) {
+            'conversations' => $conversations->map(function ($c) use ($openStores) {
                 return [
                     'id' => $c->id,
                     'vendor_id' => $c->vendor_id,
+                    'store_access' => $openStores->has($c->vendor_id),
                     'vendor_name' => $c->vendor->user->name,
                     'store_name' => $c->vendor->store_name,
                     'subject' => $c->subject,
@@ -34,9 +42,10 @@ class SupportController extends Controller
         ]);
     }
 
-    public function show(Request $request, StaffConversation $conversation)
+    public function show(Request $request, StaffConversation $conversation, SellerSupportAccess $access)
     {
         $conversation->load('vendor', 'messages.sender');
+        $storeAccess = $access->activeGrant($conversation->vendor);
         // رسائل البائع فقط: ردود المدير والموظفين تبقى «غير مقروءة» حتى يفتحها البائع
         $conversation->messages()->where('sender_id', $conversation->vendor->user_id)->whereNull('read_at')->update(['read_at' => now()]);
 
@@ -47,7 +56,13 @@ class SupportController extends Controller
                 'status' => $conversation->status,
                 'vendor_name' => $conversation->vendor->user->name,
                 'store_name' => $conversation->vendor->store_name,
+                'vendor_id' => $conversation->vendor_id,
                 'created_at' => $conversation->created_at->toISOString(),
+                // إذن البائع لفريق الدعم بفتح لوحة متجره (كصفحة المحادثة في الموقع)
+                'store_access' => [
+                    'active' => $storeAccess !== null,
+                    'granted_at' => $storeAccess?->created_at?->toISOString(),
+                ],
             ],
             'messages' => $conversation->messages->map(function ($m) use ($request) {
                 return [

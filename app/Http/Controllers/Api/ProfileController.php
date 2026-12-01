@@ -2,19 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Auth\PasswordConfirmation;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
-use App\Services\ImageUploadService;
+use App\Services\UserProfileUpdater;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 class ProfileController extends Controller
 {
-    public function __construct(private readonly ImageUploadService $imageUploadService) {}
+    public function __construct(private readonly UserProfileUpdater $profiles) {}
 
     public function show(Request $request)
     {
@@ -23,62 +18,15 @@ class ProfileController extends Controller
 
     public function update(Request $request)
     {
-        $user = $request->user();
-
-        $validated = $request->validate([
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
-            'address' => ['nullable', 'string', 'max:500'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'current_password' => ['nullable', 'string'],
-            'country_code' => ['nullable', 'string', 'max:8'],
-            'national_number' => ['nullable', 'string', 'max:32'],
-            'birth_date' => ['nullable', 'date', 'before:today'],
-            'city' => ['nullable', 'string', 'max:255'],
-            'gender' => ['nullable', Rule::in(['male', 'female'])],
-            'avatar' => ImageUploadService::validationRules(required: false),
-        ], ImageUploadService::validationMessages('avatar'));
-
-        // تغيير البريد يفتح استعادة كلمة السر عليه: لا يُغيَّر دون تأكيد صاحب الحساب
-        if (mb_strtolower(trim($validated['email'])) !== mb_strtolower((string) $user->email)) {
-            PasswordConfirmation::confirm($user, $validated['current_password'] ?? null);
-        }
-        unset($validated['current_password']);
-
-        $oldAvatar = $user->avatar;
-        if ($request->hasFile('avatar')) {
-            $avatar = $this->imageUploadService->store($request->file('avatar'), 'avatars');
-            if ($avatar === null) {
-                return response()->json(['message' => 'الملف المرفوع ليس صورة صالحة.'], 422);
-            }
-
-            $validated['avatar'] = $avatar;
-        }
-
-        $user->update($validated);
-        if (isset($validated['avatar']) && $oldAvatar) {
-            Storage::disk('public')->delete($oldAvatar);
-        }
-
-        return new UserResource($user);
+        return new UserResource($this->profiles->update($request, $request->user(), 'current_password'));
     }
 
     public function updatePassword(Request $request)
     {
-        $user = $request->user();
+        $this->profiles->changePassword($request, $request->user());
 
-        $validated = $request->validate([
-            'current_password' => ['required', 'string'],
-            'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()->symbols()],
-        ]);
-
-        if (! Hash::check($validated['current_password'], $user->password)) {
-            return response()->json(['message' => 'كلمة السر الحالية غير صحيحة.'], 422);
-        }
-
-        $user->update(['password' => $validated['password']]);
-
-        $user->tokens()->where('id', '!=', $request->user()->currentAccessToken()->id)->delete();
+        // جلسة الموقع تنتهي وحدها (auth.session)، ورموز التطبيق الأخرى تُحذف ويبقى هذا الجهاز
+        $request->user()->tokens()->where('id', '!=', $request->user()->currentAccessToken()->id)->delete();
 
         return response()->json(['message' => 'تم تغيير كلمة السر.']);
     }
