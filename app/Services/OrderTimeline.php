@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\StaffActivity;
 use Illuminate\Support\Carbon;
 
@@ -15,12 +16,6 @@ class OrderTimeline
     /** ترتيب الأحداث التي تقع في نفس الثانية. */
     private const ORDER = ['created' => 0, 'paid' => 1, 'staff' => 2];
 
-    private const PAYMENT_METHODS = [
-        'card' => 'بطاقة بنكية',
-        'cash_on_delivery' => 'الدفع عند الاستلام',
-        'wallet' => 'محفظة إلكترونية',
-    ];
-
     /**
      * @return list<array{at: Carbon, kind: string, icon: string, text: string, by: ?string}>
      */
@@ -30,7 +25,7 @@ class OrderTimeline
         $method = $order->payments->sortBy('id')->first()?->method;
 
         $events = [$this->event($order->created_at, 'created', 'bi-bag-plus',
-            __('أنشأ الزبون الطلب').($method ? ' — '.__(self::PAYMENT_METHODS[$method] ?? $method) : ''))];
+            __('أنشأ الزبون الطلب').($method ? ' — '.Payment::methodLabel($method) : ''))];
 
         foreach ($order->payments->where('status', 'paid')->whereNotNull('paid_at') as $payment) {
             $events[] = $this->event($payment->paid_at, 'paid', 'bi-credit-card', __('دُفع الطلب'));

@@ -109,6 +109,19 @@
                 <div class="form-text mb-3">مع رمز الدولة. يُفتح منه محادثة واتساب مباشرة.</div>
                 @error('social_whatsapp') <div class="text-danger small mb-3">{{ $message }}</div> @enderror
 
+                <hr class="my-4">
+
+                <h2 class="h5 mb-3" id="sham-cash">{{ __('الدفع بشام كاش') }}</h2>
+                <p class="text-muted small mb-3">{{ __('يحوّل الزبون ثمن طلبه إلى هذه المحفظة ويكتب رقم العملية، ثم تؤكد الدفع من صفحة الطلب بعد أن تراه في محفظتك. اترك رقم المحفظة فارغاً لإخفاء خيار شام كاش من صفحة الشراء.') }}</p>
+                <label class="form-label small mb-1" for="sham_cash_wallet">{{ __('رقم محفظة شام كاش') }}</label>
+                <input type="text" name="sham_cash_wallet" id="sham_cash_wallet" class="form-control mb-3" dir="ltr"
+                    value="{{ old('sham_cash_wallet', $setting->sham_cash_wallet) }}">
+                @error('sham_cash_wallet') <div class="text-danger small mb-3">{{ $message }}</div> @enderror
+                <label class="form-label small mb-1" for="sham_cash_holder">{{ __('اسم صاحب المحفظة (يراه الزبون ليتأكد قبل التحويل)') }}</label>
+                <input type="text" name="sham_cash_holder" id="sham_cash_holder" class="form-control mb-3"
+                    value="{{ old('sham_cash_holder', $setting->sham_cash_holder) }}">
+                @error('sham_cash_holder') <div class="text-danger small mb-3">{{ $message }}</div> @enderror
+
                 <button type="submit" class="btn btn-primary w-100">حفظ</button>
             </form>
         </div>

@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\WithdrawalRequest;
 use App\Payments\Payouts\PayoutResult;
+use App\Payments\ShamCash;
 use App\Services\PaymentService;
 use App\Services\PayoutService;
 use Illuminate\Http\Request;
@@ -25,6 +26,8 @@ class PaymentController extends Controller
             'online_enabled' => $this->svc->onlineEnabled(),
             'saved_cards_enabled' => $this->svc->savedCardsEnabled(),
             'gateway' => $this->svc->gateway()->name(),
+            // تحويل يدوي لمحفظة المنصة: يظهر خياره عند الشراء متى كتب المدير رقم المحفظة
+            'sham_cash_enabled' => ShamCash::enabled(),
             'currency' => config('payment.currency', 'SYP'),
         ];
     }

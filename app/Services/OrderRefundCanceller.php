@@ -18,6 +18,7 @@ class OrderRefundCanceller
     /** @var array<string, string> */
     public const METHODS = [
         'card' => 'إلى بطاقة الزبون',
+        'sham_cash' => 'إلى محفظة شام كاش',
         'bank_transfer' => 'تحويل بنكي',
         'cash' => 'نقداً',
     ];

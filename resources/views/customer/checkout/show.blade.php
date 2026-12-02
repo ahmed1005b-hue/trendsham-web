@@ -96,7 +96,13 @@
                                 @if (app(\App\Services\PaymentService::class)->onlineEnabled())
                                     <option value="card" @selected(old('payment_method') === 'card')>بطاقة بنكية (دفع إلكتروني آمن)</option>
                                 @endif
+                                @if (\App\Payments\ShamCash::enabled())
+                                    <option value="sham_cash" @selected(old('payment_method') === 'sham_cash')>{{ __('شام كاش (تحويل إلى محفظتنا)') }}</option>
+                                @endif
                                 </select>
+                            <div class="form-text" id="tsShamCashHint" @if (old('payment_method') !== 'sham_cash') hidden @endif>
+                                {{ __('بعد تأكيد الطلب نعرض لك رقم محفظتنا والمبلغ. حوّل خلال ساعتين واكتب رقم العملية، ونبدأ التجهيز بعد تأكيد التحويل.') }}
+                            </div>
                             @error('payment_method') <div class="text-danger small">{{ $message }}</div> @enderror
                             <div class="form-check border rounded p-2 ps-5 mt-2" id="tsCodConfirm" @if (old('payment_method') !== 'cash_on_delivery') hidden @endif>
                                 <input class="form-check-input @error('cod_confirmed') is-invalid @enderror" type="checkbox" name="cod_confirmed" value="1" id="f-cod_confirmed" @checked(old('cod_confirmed'))>
@@ -317,10 +323,12 @@
     // تعهّد الدفع عند الاستلام يظهر ويصير إلزامياً فقط حين يختاره الزبون
     const pay = form.elements['payment_method'];
     const codBox = document.getElementById('tsCodConfirm');
+    const shamHint = document.getElementById('tsShamCashHint');
     const syncCod = () => {
         const cod = pay.value === 'cash_on_delivery';
         codBox.hidden = !cod;
         codBox.querySelector('input').required = cod;
+        if (shamHint) shamHint.hidden = pay.value !== 'sham_cash';
     };
     pay.addEventListener('change', syncCod);
     syncCod();

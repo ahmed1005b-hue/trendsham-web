@@ -4,6 +4,8 @@ namespace App\Http\Resources;
 
 use App\Loyalty\Models\LoyaltyTransaction;
 use App\Models\Order;
+use App\Models\Payment;
+use App\Payments\ShamCash;
 use App\Services\OrderArchiver;
 use App\Services\OrderTimeline;
 use App\Services\StaffOrderStatusChanger;
@@ -63,7 +65,12 @@ class OrderResource extends JsonResource
             'status_label' => __(Order::STATUS_LABELS[$this->status] ?? $this->status),
             'payment_status' => $paymentStatus,
             'payment_status_label' => __(self::PAYMENT_STATUS_LABELS[$paymentStatus] ?? 'غير مدفوع'),
-            'payment_method' => $payment?->method, // cash_on_delivery | card | wallet
+            'payment_method' => $payment?->method, // cash_on_delivery | card | sham_cash | wallet
+            'payment_method_label' => $payment ? Payment::methodLabel($payment->method) : null,
+            // طلب ينتظر تحويل شام كاش: رقم المحفظة والمبلغ ورقم العملية المكتوب (لا يراه البائع)
+            'sham_cash' => $this->sellerTotals === null && $payment?->method === ShamCash::METHOD && ($shamCash = ShamCash::instructions($this->resource))
+                ? ['amount' => $shamCash['amount'] / 100] + $shamCash
+                : null,
             'archived_at' => $this->archived_at,
             'subtotal' => $this->subtotal / 100,
             'shipping_fee' => $this->shipping_fee / 100,

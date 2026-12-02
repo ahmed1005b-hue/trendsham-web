@@ -119,7 +119,7 @@ class Order extends Model
     }
 
     /**
-     * طلب بطاقة لم يؤكّد البنك دفعه بعد: لا يراه البائع ولا يجهّزه.
+     * طلب بطاقة أو شام كاش لم يتأكد دفعه بعد: لا يراه البائع ولا يجهّزه.
      * الدفع عند الاستلام، والطلب المدفوع (ولو برصيد الهدايا)، ظاهران للبائع فوراً.
      */
     public function scopeAwaitingOnlinePayment(Builder $query): Builder
@@ -127,13 +127,13 @@ class Order extends Model
         // إن نقلت الإدارة الطلب للتجهيز (دفع أكّدته بنفسها) فهو للبائع؛ والملغى قبل الدفع لا يصله أبداً
         return $query->whereIn($query->qualifyColumn('status'), ['pending', 'cancelled'])
             ->where($query->qualifyColumn('payment_status'), '!=', 'paid')
-            ->whereHas('payments', fn (Builder $payments) => $payments->where('method', 'card'))
+            ->whereHas('payments', fn (Builder $payments) => $payments->whereIn('method', Payment::PREPAID_METHODS))
             // المدفوع ثم المُسترد (إلغاء من المدير مع رد المال) وصل البائع قبل إلغائه: يبقى في سجله
             ->whereDoesntHave('payments', fn (Builder $payments) => $payments
                 ->where('method', 'cash_on_delivery')->orWhereIn('status', ['paid', 'refunded']));
     }
 
-    /** الطلبات التي يراها البائع ويجهّزها (كل طلب إلا ما ينتظر الدفع بالبطاقة). */
+    /** الطلبات التي يراها البائع ويجهّزها (كل طلب إلا ما ينتظر الدفع بالبطاقة أو شام كاش). */
     public function scopeReleasedToSellers(Builder $query): Builder
     {
         return $query->whereNot(fn (Builder $awaiting) => $awaiting->awaitingOnlinePayment());

@@ -55,6 +55,7 @@ use App\Http\Controllers\Customer\ReferralController;
 use App\Http\Controllers\Customer\ReturnController as CustomerReturnController;
 use App\Http\Controllers\Customer\ReviewController;
 use App\Http\Controllers\Customer\SellerApplicationController;
+use App\Http\Controllers\Customer\ShamCashController;
 use App\Http\Controllers\Customer\StoreRatingController as CustomerStoreRatingController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationController;
@@ -561,6 +562,7 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [CustomerOrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/cancel', [CustomerOrderController::class, 'cancel'])->name('orders.cancel');
+    Route::post('/orders/{order}/sham-cash', [ShamCashController::class, 'store'])->name('orders.sham-cash')->middleware('throttle:10,1');
     Route::post('/orders/{order}/parcels/{shipment}/cancel', [CustomerOrderController::class, 'cancelParcel'])->name('orders.parcels.cancel');
 
     Route::get('/favorites', [FavoriteController::class, 'index'])->name('favorites.index');

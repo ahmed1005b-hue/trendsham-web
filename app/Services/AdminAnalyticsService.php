@@ -6,6 +6,7 @@ use App\Accounting\LedgerType;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\User;
@@ -178,7 +179,7 @@ class AdminAnalyticsService
     /** @return list<array{method:string, label:string, count:int, amount:float}> */
     private function paymentMethods(Carbon $start, Carbon $end): array
     {
-        $labels = ['cash_on_delivery' => 'الدفع عند الاستلام', 'card' => 'بطاقة', 'wallet' => 'محفظة إلكترونية'];
+        $labels = Payment::METHOD_LABELS;
         $rows = DB::table('payments')
             ->where('status', 'paid')
             ->whereBetween('created_at', [$start, $end])

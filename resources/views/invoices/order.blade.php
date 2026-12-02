@@ -51,8 +51,7 @@
         <td style="width: 50%; text-align: left;">
             <strong>{{ __('حالة الدفع') }}</strong><br>
             @if ($order->payment)
-                @php $methodLabels = ['cash_on_delivery' => 'الدفع عند الاستلام', 'card' => 'بطاقة بنكية', 'wallet' => 'محفظة إلكترونية']; @endphp
-                {{ __($methodLabels[$order->payment->method] ?? $order->payment->method) }}<br>
+                {{ \App\Models\Payment::methodLabel($order->payment->method) }}<br>
                 <span class="badge {{ $order->payment->status === 'paid' ? 'badge-paid' : 'badge-pending' }}">
                     {{ __($order->payment->status === 'paid' ? 'مدفوع' : 'بانتظار الدفع') }}
                 </span>

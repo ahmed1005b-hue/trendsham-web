@@ -167,12 +167,11 @@
             </div>
 
             @if (! $employeeMode && $order->payment)
-                @php $methodLabels = ['cash_on_delivery' => 'الدفع عند الاستلام', 'card' => 'بطاقة بنكية', 'wallet' => 'محفظة إلكترونية']; @endphp
                 @php $paymentStatusLabels = ['pending' => 'بانتظار الدفع', 'paid' => 'مدفوع', 'failed' => 'فشل', 'refunded' => 'مسترجع']; @endphp
                 <div class="card mb-3">
                     <div class="card-body">
                         <h2 class="h6 mb-2">الدفع</h2>
-                        <p class="small mb-1">الطريقة: {{ $methodLabels[$order->payment->method] ?? $order->payment->method }}</p>
+                        <p class="small mb-1">الطريقة: {{ \App\Models\Payment::methodLabel($order->payment->method) }}</p>
                         <p class="small mb-2">
                             الحالة:
                             <span class="badge bg-{{ $order->payment->status === 'paid' ? 'success' : ($order->payment->status === 'failed' ? 'danger' : 'secondary') }}">
@@ -180,10 +179,21 @@
                             </span>
                         </p>
 
+                        @if ($order->payment->method === 'sham_cash' && $order->payment->status === 'pending')
+                            @if ($order->payment->payer_reference)
+                                <div class="alert alert-warning small py-2 mb-2">
+                                    رقم عملية شام كاش من الزبون: <strong dir="ltr">{{ $order->payment->payer_reference }}</strong>
+                                    ({{ $order->payment->payer_reference_at?->diffForHumans() }}).
+                                    تأكد من وصول {{ number_format($order->total / 100) }} ل.س إلى محفظة شام كاش بهذا الرقم قبل التأكيد. إن لم يصل التحويل ألغِ الطلب.
+                                </div>
+                            @else
+                                <p class="small text-muted mb-2">لم يكتب الزبون رقم عملية تحويل شام كاش بعد. يُلغى الطلب تلقائياً إن لم يكتبه خلال ساعتين من الطلب.</p>
+                            @endif
+                        @endif
                         @if ($order->payment->status === 'pending')
                             <form action="{{ route('admin.payments.markPaid', $order) }}" method="POST" class="d-flex gap-2 mb-2">
                                 @csrf
-                                <input type="text" name="transaction_ref" class="form-control form-control-sm" placeholder="رقم مرجع العملية (اختياري)">
+                                <input type="text" name="transaction_ref" class="form-control form-control-sm" value="{{ $order->payment->payer_reference }}" placeholder="رقم مرجع العملية (اختياري)">
                                 <button class="btn btn-sm btn-success">تأكيد الدفع</button>
                             </form>
                             <form action="{{ route('admin.payments.markFailed', $order) }}" method="POST">

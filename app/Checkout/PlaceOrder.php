@@ -17,6 +17,7 @@ use App\Models\ProductVariant;
 use App\Models\ShippingCenter;
 use App\Models\User;
 use App\Notifications\Push\SellerOrderNotifier;
+use App\Payments\ShamCash;
 use App\Services\DailyDealQuota;
 use App\Services\PaymentService;
 use App\Shipping\ParcelService;
@@ -88,6 +89,15 @@ class PlaceOrder
 
         if ($paymentMethod === 'card' && Order::openCardOrdersCount($user->id) >= Order::MAX_OPEN_CARD_ORDERS) {
             throw CheckoutException::paymentUnavailable(__('لديك طلبات بالبطاقة لم تُدفع بعد. ادفعها أو ألغها أولاً.'));
+        }
+
+        if ($paymentMethod === ShamCash::METHOD && ! ShamCash::enabled()) {
+            throw CheckoutException::paymentUnavailable(__(ShamCash::DISABLED_MESSAGE));
+        }
+
+        // طلبات البطاقة وشام كاش غير المدفوعة تحجز مخزون المتاجر: حدّ واحد لهما معاً
+        if ($paymentMethod === ShamCash::METHOD && Order::openCardOrdersCount($user->id) >= Order::MAX_OPEN_CARD_ORDERS) {
+            throw CheckoutException::paymentUnavailable(__('لديك طلبات لم تُدفع بعد. أكمل دفعها أو ألغها أولاً.'));
         }
 
         if ($paymentMethod === 'cash_on_delivery' && ShippingDebt::codBlocked($user)) {

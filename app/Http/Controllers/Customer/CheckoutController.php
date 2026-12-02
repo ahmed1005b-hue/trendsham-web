@@ -112,7 +112,7 @@ class CheckoutController extends Controller
             'delivery_method' => ['nullable', 'in:'.implode(',', ShippingQuote::METHODS)],
             'pickup_center_id' => ['nullable', 'required_if:delivery_method,center', Rule::exists('shipping_centers', 'id')->where('is_active', true)],
             'shipping_address' => ['nullable', 'required_unless:delivery_method,center', 'string', 'max:1000'],
-            'payment_method' => ['required', 'in:cash_on_delivery,card'],
+            'payment_method' => ['required', 'in:cash_on_delivery,card,sham_cash'],
             'cod_confirmed' => ['accepted_if:payment_method,cash_on_delivery'],   // تعهّد صريح بالدفع عند الاستلام
             'use_points' => ['nullable', 'integer', 'min:0'],   // نقاط الولاء كخصم
             'use_gift_balance' => ['nullable', 'boolean'],      // رصيد بطاقات الهدايا

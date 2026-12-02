@@ -142,11 +142,44 @@
                     <div class="card mb-3">
                         <div class="card-body">
                             <h2 class="h6 mb-2">الدفع</h2>
-                            @php $methodLabels = ['cash_on_delivery' => 'الدفع عند الاستلام', 'card' => 'بطاقة بنكية', 'wallet' => 'محفظة إلكترونية']; @endphp
                             <p class="small mb-1">الطريقة:
-                                {{ $methodLabels[$order->payment->method] ?? $order->payment->method }}</p>
+                                {{ \App\Models\Payment::methodLabel($order->payment->method) }}</p>
                             <p class="small mb-0">الحالة:
                                 {{ $statusLabels[$order->payment->status] ?? $order->payment->status }}</p>
+                        </div>
+                    </div>
+                @endif
+
+                @php $shamCash = \App\Payments\ShamCash::instructions($order); @endphp
+                @if ($shamCash)
+                    <div class="card mb-3 border-warning" id="sham-cash">
+                        <div class="card-body">
+                            <h2 class="h6 mb-2"><i class="bi bi-wallet2" aria-hidden="true"></i> {{ __('ادفع بشام كاش') }}</h2>
+                            @if ($shamCash['reference'])
+                                <div class="alert alert-info small py-2 mb-2">{{ __('أرسلت رقم العملية :ref. نتأكد من وصول التحويل ثم نبدأ تجهيز طلبك.', ['ref' => $shamCash['reference']]) }}</div>
+                            @else
+                                <p class="small mb-2">{{ __('حوّل المبلغ إلى محفظتنا من تطبيق شام كاش، ثم اكتب رقم العملية هنا. إن لم يصلنا رقم العملية خلال ساعتين يُلغى الطلب.') }}</p>
+                            @endif
+                            <dl class="row small mb-2">
+                                <dt class="col-5">{{ __('المبلغ') }}</dt>
+                                <dd class="col-7 fw-bold">{{ number_format($shamCash['amount'] / 100) }} ل.س</dd>
+                                <dt class="col-5">{{ __('رقم المحفظة') }}</dt>
+                                <dd class="col-7" dir="ltr" translate="no">{{ $shamCash['wallet'] }}</dd>
+                                @if ($shamCash['holder'])
+                                    <dt class="col-5">{{ __('باسم') }}</dt>
+                                    <dd class="col-7" translate="no">{{ $shamCash['holder'] }}</dd>
+                                @endif
+                            </dl>
+                            @if ($shamCash['can_submit'])
+                                <form method="POST" action="{{ route('customer.orders.sham-cash', $order) }}" class="d-flex gap-2">
+                                    @csrf
+                                    <label for="sham-cash-reference" class="visually-hidden">{{ __('رقم العملية') }}</label>
+                                    <input id="sham-cash-reference" name="reference" class="form-control form-control-sm @error('reference') is-invalid @enderror" dir="ltr"
+                                        value="{{ old('reference', $shamCash['reference']) }}" placeholder="{{ __('رقم العملية') }}" required maxlength="64">
+                                    <button class="btn btn-sm btn-success text-nowrap">{{ $shamCash['reference'] ? __('تعديل الرقم') : __('إرسال') }}</button>
+                                </form>
+                                @error('reference') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                            @endif
                         </div>
                     </div>
                 @endif

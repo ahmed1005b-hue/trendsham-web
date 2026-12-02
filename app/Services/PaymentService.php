@@ -15,6 +15,7 @@ use App\Payments\Contracts\PaymentGateway;
 use App\Payments\Contracts\WebhookEvent;
 use App\Payments\ManualGateway;
 use App\Payments\SandboxGateway;
+use App\Payments\ShamCash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -57,8 +58,12 @@ class PaymentService
         // كل محاولة دفع تؤجّل الإلغاء التلقائي: بعد المهلة لا محاولات جديدة، فلا يبقى المخزون محجوزاً
         abort_if($order->onlinePaymentWindowClosed(), 422, __('انتهت مهلة دفع هذا الطلب. سيُلغى تلقائياً، ويمكنك الطلب من جديد.'));
         // طلب الدفع عند الاستلام: مبلغه مسجّل على الطرد ليحصّله المندوب، فالدفع الإلكتروني فوقه يعني دفعه مرتين
-        abort_if(Payment::where('order_id', $order->id)->oldest('id')->value('method') === 'cash_on_delivery', 422,
+        $firstMethod = Payment::where('order_id', $order->id)->oldest('id')->value('method');
+        abort_if($firstMethod === 'cash_on_delivery', 422,
             __('هذا الطلب بالدفع عند الاستلام، يُدفع عند التسليم.'));
+        // تحويل شام كاش قد يكون في الطريق: البطاقة فوقه تعني دفعه مرتين
+        abort_if($firstMethod === ShamCash::METHOD, 422,
+            __('هذا الطلب بتحويل شام كاش. اكتب رقم عملية التحويل في صفحة الطلب.'));
 
         if ($card) {
             abort_unless($card->user_id === $order->user_id, 403);

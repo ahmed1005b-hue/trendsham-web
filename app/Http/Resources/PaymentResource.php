@@ -18,6 +18,9 @@ class PaymentResource extends JsonResource
             'gateway' => $this->gateway ?? null,
             'status' => $this->status,
             'reference' => $this->reference ?? null,
+            // رقم عملية تحويل شام كاش كما كتبه الزبون (يطابقه المدير قبل تأكيد الدفع)
+            'payer_reference' => $this->payer_reference,
+            'payer_reference_at' => $this->payer_reference_at,
             'paid_at' => $this->paid_at,
         ];
     }

@@ -6,6 +6,7 @@ use App\Models\AppNotification;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Shipment;
+use App\Payments\ShamCash;
 use App\Shipping\ParcelService;
 use Illuminate\Support\Facades\DB;
 
@@ -54,7 +55,7 @@ class CustomerOrderCanceller
     }
 
     /**
-     * إلغاء تلقائي لطلب بطاقة لم يُدفع خلال المهلة: يعود المخزون والكوبون والنقاط ورصيد الهدايا.
+     * إلغاء تلقائي لطلب بطاقة أو شام كاش لم يُدفع خلال المهلة: يعود المخزون والكوبون والنقاط ورصيد الهدايا.
      * يقفل الدفعات ثم الطلب (نفس ترتيب PaymentService::apply) ويعيد الفحص تحت القفل:
      * إن وصل تأكيد البنك قبله يبقى الطلب كما هو.
      *
@@ -62,10 +63,15 @@ class CustomerOrderCanceller
      */
     public function cancelUnpaid(Order $order): bool
     {
+        $shamCash = ShamCash::pendingPayment($order) !== null;
         $done = DB::transaction(function () use ($order) {
             Payment::where('order_id', $order->id)->lockForUpdate()->get();
             $locked = Order::whereKey($order->id)->lockForUpdate()->first();
             if (! $locked || $locked->status !== 'pending' || ! $locked->isAwaitingOnlinePayment()) {
+                return false;
+            }
+            // كتب الزبون رقم تحويل شام كاش للتو: الطلب ينتظر قرار المدير لا الإلغاء
+            if (ShamCash::pendingPayment($locked)?->payer_reference !== null) {
                 return false;
             }
 
@@ -81,7 +87,9 @@ class CustomerOrderCanceller
                 $order->user_id,
                 'order_cancelled',
                 "تم إلغاء طلبك #{$order->order_number}",
-                'لم يكتمل الدفع بالبطاقة خلال '.Order::ONLINE_PAYMENT_TIMEOUT_MINUTES.' دقيقة. يمكنك الطلب من جديد متى شئت.',
+                $shamCash
+                    ? 'لم يصلنا رقم عملية تحويل شام كاش خلال ساعتين. يمكنك الطلب من جديد متى شئت.'
+                    : 'لم يكتمل الدفع بالبطاقة خلال '.Order::ONLINE_PAYMENT_TIMEOUT_MINUTES.' دقيقة. يمكنك الطلب من جديد متى شئت.',
                 route('customer.orders.show', $order)
             );
         }

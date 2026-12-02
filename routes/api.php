@@ -79,6 +79,7 @@ use App\Http\Controllers\Api\Seller\SupportAccessController as SellerSupportAcce
 use App\Http\Controllers\Api\Seller\SupportController;
 use App\Http\Controllers\Api\Seller\WalletController as SellerWalletController;
 use App\Http\Controllers\Api\SellerReviewController;
+use App\Http\Controllers\Api\ShamCashController;
 use App\Http\Controllers\Api\ShippingCenterController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\Api\SocialLinkController;
@@ -236,6 +237,7 @@ Route::prefix('v1')->group(function () {
         // ===== تقييم البائع (نجوم للمتجر وليس للمنتج فقط) =====
         Route::post('/order-items/{orderItem}/seller-review', [SellerReviewController::class, 'store']);
         Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel']);
+        Route::post('/orders/{order}/sham-cash', [ShamCashController::class, 'store'])->middleware('throttle:10,1');
         Route::post('/orders/{order}/parcels/{shipment}/cancel', [OrderController::class, 'cancelParcel']);
 
         Route::post('/order-items/{orderItem}/review', [ReviewController::class, 'store']);

@@ -26,7 +26,12 @@ class PlatformSettingsUpdater
             ...array_fill_keys(array_keys(ReturnSettings::DEFAULTS), ['sometimes', 'required', 'integer', 'min:1', 'max:365']),
             ...PlatformSetting::socialRules(),
             'self_delivery_min_orders' => ['sometimes', 'required', 'integer', 'min:0', 'max:1000'],
-        ], PlatformSetting::socialMessages());
+            // محفظة المنصة في شام كاش: فارغة = لا يظهر خيار شام كاش للزبون
+            'sham_cash_wallet' => ['sometimes', 'nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9\-]+$/'],
+            'sham_cash_holder' => ['sometimes', 'nullable', 'string', 'max:100'],
+        ], PlatformSetting::socialMessages() + [
+            'sham_cash_wallet.regex' => __('اكتب رقم محفظة شام كاش كما يظهر في التطبيق: أرقام وحروف لاتينية فقط.'),
+        ]);
 
         $setting = PlatformSetting::current();
         $setting->update([
@@ -34,7 +39,8 @@ class PlatformSettingsUpdater
             'story_fee' => (int) round($validated['story_fee'] * 100),
             ...array_map(fn ($lira) => (int) round($lira * 100), array_intersect_key($validated, array_flip(self::MONEY))),
             ...array_intersect_key($validated, ReturnSettings::DEFAULTS),
-            ...array_intersect_key($validated, PlatformSetting::SOCIAL + ['social_whatsapp' => true, 'self_delivery_min_orders' => true]),
+            ...array_intersect_key($validated, PlatformSetting::SOCIAL + ['social_whatsapp' => true, 'self_delivery_min_orders' => true,
+                'sham_cash_wallet' => true, 'sham_cash_holder' => true]),
         ]);
 
         return $setting;

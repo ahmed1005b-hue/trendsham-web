@@ -23,6 +23,8 @@ class SettingController extends Controller
             // روابط التواصل أسفل الموقع (نفس صفحة الإعدادات في الموقع)
             ...collect(array_keys(PlatformSetting::SOCIAL))->push('social_whatsapp')
                 ->mapWithKeys(fn (string $key) => [$key => $setting->getAttribute($key)])->all(),
+            'sham_cash_wallet' => $setting->sham_cash_wallet,
+            'sham_cash_holder' => $setting->sham_cash_holder,
         ]);
     }
 
