@@ -86,7 +86,7 @@ class EmailAuthController extends Controller
         ]);
 
         $otp = Otp::generateFor($validated['phone']);
-        $this->sms->send($validated['phone'], "رمز تفعيل حسابك في تريندشام: {$otp->code}");
+        $this->sms->sendCode($validated['phone'], $otp->code, "رمز تفعيل حسابك في تريندشام: {$otp->code}");
 
         return response()->json(['message' => 'تم إرسال رمز التحقق إلى هاتفك.']);
     }
@@ -106,7 +106,7 @@ class EmailAuthController extends Controller
         RateLimiter::hit($key, 60);
 
         $otp = Otp::generateFor($pending['phone']);
-        $this->sms->send($pending['phone'], "رمز تفعيل حسابك في تريندشام: {$otp->code}");
+        $this->sms->sendCode($pending['phone'], $otp->code, "رمز تفعيل حسابك في تريندشام: {$otp->code}");
 
         return response()->json(['message' => 'تم إرسال رمز جديد.']);
     }

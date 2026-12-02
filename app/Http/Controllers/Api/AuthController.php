@@ -82,7 +82,7 @@ class AuthController extends Controller
         ], now()->addMinutes(15));
 
         $otp = Otp::generateFor($validated['phone']);
-        $this->sms->send($validated['phone'], "رمز تفعيل حسابك في تريندشام: {$otp->code}");
+        $this->sms->sendCode($validated['phone'], $otp->code, "رمز تفعيل حسابك في تريندشام: {$otp->code}");
 
         return response()->json(['message' => 'تم إرسال رمز التحقق.', 'registration_id' => $registrationId]);
     }
@@ -300,7 +300,7 @@ class AuthController extends Controller
                 if (preg_match('/^\+?[0-9]{9,15}$/', (string) $user->phone)) {
                     $otp = Otp::generateFor($user->phone);
                     try {
-                        $this->sms->send($user->phone, "رمز إعادة تعيين كلمة المرور في تريندشام: {$otp->code}");
+                        $this->sms->sendCode($user->phone, $otp->code, "رمز إعادة تعيين كلمة المرور في تريندشام: {$otp->code}");
                     } catch (Throwable $e) {
                     }
                 }

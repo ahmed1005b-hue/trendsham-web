@@ -132,7 +132,7 @@ class PasswordResetController extends Controller
             ], $expiresAt);
 
             try {
-                app(SmsService::class)->send($phone, "رمز إعادة تعيين كلمة المرور في تريندشام: {$code}");
+                app(SmsService::class)->sendCode($phone, $code, "رمز إعادة تعيين كلمة المرور في تريندشام: {$code}");
             } catch (\Throwable $e) {
                 // لا نكشف الفشل للمستخدم
             }
