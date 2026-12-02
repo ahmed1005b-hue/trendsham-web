@@ -22,12 +22,19 @@ class ReturnRequest extends Model
     /** حالات نُفِّذ فيها أثر الاستلام (المال والمخزون). */
     public const SETTLED = ['received', 'refunded'];
 
-    public const REASONS = ['damaged', 'not_as_described', 'wrong_size_or_color', 'changed_mind', 'other'];
+    /** المقاس صغير/كبير على الزبون: يتعلّم منها مساعد المقاسات (SizeAdvisor). */
+    public const REASON_TOO_SMALL = 'too_small';
+
+    public const REASON_TOO_LARGE = 'too_large';
+
+    public const REASONS = ['damaged', 'not_as_described', self::REASON_TOO_SMALL, self::REASON_TOO_LARGE, 'wrong_size_or_color', 'changed_mind', 'other'];
 
     public const REASON_LABELS = [
         'damaged' => 'المنتج تالف',
         'not_as_described' => 'لا يطابق الوصف',
-        'wrong_size_or_color' => 'مقاس أو لون خاطئ',
+        self::REASON_TOO_SMALL => 'المقاس صغير علي',
+        self::REASON_TOO_LARGE => 'المقاس كبير علي',
+        'wrong_size_or_color' => 'وصلني مقاس أو لون غير اللي طلبته',
         'changed_mind' => 'غيّرت رأيي',
         'other' => 'سبب آخر',
     ];

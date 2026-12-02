@@ -82,6 +82,8 @@ class User extends Authenticatable implements HasLocalePreference
         'birth_date',
         'city',
         'gender',
+        'height_cm',
+        'weight_kg',
     ];
 
     protected $hidden = [
@@ -97,6 +99,8 @@ class User extends Authenticatable implements HasLocalePreference
             'phone_verified_at' => 'datetime',
             'email_verified_at' => 'datetime',
             'birth_date' => 'date',
+            'height_cm' => 'integer',
+            'weight_kg' => 'integer',
             'password' => 'hashed',
             'notification_prefs' => 'array',
             'offers_prompted_at' => 'datetime',

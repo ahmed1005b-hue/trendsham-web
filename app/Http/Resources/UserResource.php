@@ -26,6 +26,9 @@ class UserResource extends JsonResource
             'birth_date' => $this->birth_date?->toDateString(),
             'city' => $this->city,
             'gender' => $this->gender,
+            // لمساعد المقاسات
+            'height_cm' => $this->height_cm,
+            'weight_kg' => $this->weight_kg,
             'avatar' => $this->avatar ? asset('storage/'.$this->avatar) : null,
             'role' => $this->role,
             // أقسام لوحة الموظف التي سمح بها المدير (لغير الموظف: null)

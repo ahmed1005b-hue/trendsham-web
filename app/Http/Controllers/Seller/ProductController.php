@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Services\ImageUploadService;
+use App\Services\PhotoStudio\PhotoStudio;
 use App\Services\ProductVariantSync;
 use App\Support\ProductOptions;
 use Illuminate\Http\Request;
@@ -64,12 +65,13 @@ class ProductController extends Controller
         app(ProductVariantSync::class)->sync($request, $product, false);
 
         $this->storeImages($request, $product);
+        $enhancing = app(PhotoStudio::class)->enhanceNewImages($request->boolean('enhance_images'), $product, 0);
 
         $message = $product->status === 'active'
             ? 'تم إنشاء المنتج، بانتظار موافقة الإدارة قبل ظهوره للزوار.'
             : 'تم إنشاء المنتج كمسودة.';
 
-        return redirect()->route('seller.products.index')->with('success', $message);
+        return redirect()->route('seller.products.index')->with('success', $this->withEnhanceNote(__($message), $enhancing));
     }
 
     public function edit(Request $request, Product $product)
@@ -128,7 +130,9 @@ class ProductController extends Controller
         if ($submittedVariants) {
             app(ProductVariantSync::class)->sync($request, $product, $request->boolean('replace_variants') || $nonEmptyVariants);
         }
+        $lastImageId = (int) $product->images()->max('id');
         $newImages = $this->storeImages($request, $product);
+        $enhancing = app(PhotoStudio::class)->enhanceNewImages($request->boolean('enhance_images'), $product, $lastImageId);
 
         $backToReview = $product->returnToReviewIf($contentChanged || $newImages > 0);
 
@@ -138,7 +142,7 @@ class ProductController extends Controller
             default => 'تم تحديث المنتج.',
         };
 
-        return redirect()->route('seller.products.index')->with('success', $message);
+        return redirect()->route('seller.products.index')->with('success', $this->withEnhanceNote(__($message), $enhancing));
     }
 
     public function destroy(Request $request, Product $product)
@@ -178,6 +182,11 @@ class ProductController extends Controller
         $image->update(['is_primary' => true]);
 
         return back()->with('success', 'تم تعيينها كصورة رئيسية.');
+    }
+
+    private function withEnhanceNote(string $message, int $enhancing): string
+    {
+        return $enhancing > 0 ? $message.' '.__('صورك عم تتحسّن، وبتجهز خلال دقيقة تقريباً.') : $message;
     }
 
     private function canonicalImageColor(string $color): string

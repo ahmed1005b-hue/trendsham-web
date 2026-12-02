@@ -85,6 +85,7 @@ use App\Http\Controllers\Seller\SupportAccessController as SellerSupportAccessCo
 use App\Http\Controllers\Seller\SupportController;
 use App\Http\Controllers\Seller\WalletController as SellerWalletController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\SizeProfileController;
 use App\Http\Controllers\StoreFollowController;
 use App\Http\Controllers\VerifyController;
 use App\Services\EmployeeWorkload;
@@ -200,6 +201,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update')->middleware('throttle:verify');
+    Route::put('/profile/measurements', [SizeProfileController::class, 'update'])->name('profile.measurements.update')->middleware('throttle:20,1');
     Route::post('/profile/account/deactivate', [AccountClosureController::class, 'deactivate'])->name('profile.account.deactivate')->middleware('throttle:5,1');
     Route::post('/profile/account/delete', [AccountClosureController::class, 'destroy'])->name('profile.account.delete')->middleware('throttle:5,1');
     Route::get('/profile/addresses/reverse-geocode', ReverseGeocodeController::class)->name('profile.addresses.reverse-geocode')->middleware('throttle:10,1');

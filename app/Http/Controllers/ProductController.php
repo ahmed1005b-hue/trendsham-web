@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Coupons\StoreCoupons;
 use App\Models\Product;
 use App\Services\ProductRecommendationService;
+use App\Services\SizeAdvisor;
 use App\Support\RecentlyViewed;
 use Illuminate\Http\Request;
 
@@ -29,6 +30,7 @@ class ProductController extends Controller
             'product' => $product,
             'vendorStories' => $product->vendor->stories()->with('vendor')->visible()->latest()->limit(8)->get(),
             'storeCoupons' => app(StoreCoupons::class)->forProduct($product, $request->user()),
+            'sizeAdvice' => app(SizeAdvisor::class)->advise($product, $request->user()),
             ...$suggestions,
         ]);
     }

@@ -2,14 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\EnhanceProductImage;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\SellerProfile;
 use App\Models\User;
 use App\Services\PhotoStudio\BackgroundRemover;
+use App\Services\PhotoStudio\PhotoStudio;
 use App\Services\PhotoStudio\SceneComposer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Tests\Concerns\FindsUntranslatedArabic;
@@ -181,6 +185,50 @@ class PhotoStudioTest extends TestCase
             ->assertJsonStructure(['message']);
 
         $this->assertSame('products/original.jpg', $this->image->fresh()->path);
+    }
+
+    public function test_new_photos_are_enhanced_in_the_background_when_the_seller_asks(): void
+    {
+        Queue::fake();
+        $fields = [
+            'category_id' => $this->product->category_id, 'name' => 'Red Mug', 'sku' => 'SKU-RED', 'price' => 50,
+            'stock_quantity' => 3, 'status' => 'draft',
+        ];
+
+        $this->actingAs($this->seller)->get(route('seller.products.create'))->assertOk()->assertSee('name="enhance_images"', false);
+
+        $this->post(route('seller.products.store'), [...$fields, 'images' => [UploadedFile::fake()->image('a.jpg', 400, 300)]])
+            ->assertRedirect(route('seller.products.index'));
+        $created = Product::where('sku', 'SKU-RED')->firstOrFail();
+        Queue::assertNothingPushed();
+
+        $this->put(route('seller.products.update', $created), [
+            ...$fields, 'enhance_images' => '1', 'images' => [UploadedFile::fake()->image('b.jpg', 400, 300)],
+        ])->assertRedirect(route('seller.products.index'))->assertSessionHas('success', fn ($message) => str_contains($message, 'دقيقة'));
+
+        // الصورة الجديدة فقط، لا القديمة
+        $newestId = (int) $created->images()->max('id');
+        Queue::assertPushed(EnhanceProductImage::class, 1);
+        Queue::assertPushed(EnhanceProductImage::class, fn ($job) => $job->imageId === $newestId);
+
+        $this->actingAs($this->seller, 'sanctum')->post('/api/v1/seller/products/'.$created->id, [
+            ...$fields, 'enhance_images' => '1', 'images' => [UploadedFile::fake()->image('c.jpg', 400, 300)],
+        ], ['Accept' => 'application/json'])->assertOk();
+        Queue::assertPushed(EnhanceProductImage::class, 2);
+    }
+
+    public function test_the_background_job_puts_the_photo_on_white_and_keeps_the_original(): void
+    {
+        (new EnhanceProductImage($this->image->id))->handle(app(PhotoStudio::class));
+
+        $image = $this->image->fresh();
+        $this->assertSame('products/original.jpg', $image->original_path);
+        Storage::disk('public')->assertExists($image->path);
+
+        // مرة ثانية لا تعيد التحسين
+        (new EnhanceProductImage($this->image->id))->handle(app(PhotoStudio::class));
+        $this->assertSame($image->path, $this->image->fresh()->path);
+        $this->assertSame(1, $this->remover->calls);
     }
 
     public function test_deleting_an_edited_photo_removes_the_kept_original_and_the_cut(): void

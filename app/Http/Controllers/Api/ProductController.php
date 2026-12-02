@@ -9,6 +9,7 @@ use App\Http\Resources\ReviewResource;
 use App\Loyalty\LoyaltyCalculator;
 use App\Models\Product;
 use App\Services\ProductRecommendationService;
+use App\Services\SizeAdvisor;
 use App\Support\RecentlyViewed;
 use Illuminate\Http\Request;
 
@@ -58,6 +59,8 @@ class ProductController extends Controller
         $product->store_coupons = app(StoreCoupons::class)
             ->forProduct($product, auth('sanctum')->user() ?? $request->user())
             ->map(fn ($row) => StoreCoupons::toApi($row))->values()->all();
+
+        $product->size_advice = app(SizeAdvisor::class)->advise($product, auth('sanctum')->user() ?? $request->user());
 
         return new ProductResource($product);
     }

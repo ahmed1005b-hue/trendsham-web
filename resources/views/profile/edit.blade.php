@@ -131,6 +131,30 @@
     {{-- عناوين الشحن للمشتري فقط؛ البائع والمدير والموظف لا يشترون --}}
     @if ($user->role === 'customer')
         @include('profile._addresses')
+
+        <div class="card mb-4" id="measurements">
+            <div class="card-body">
+                <h2 class="h6 mb-1"><i class="bi bi-rulers" aria-hidden="true"></i> {{ __('مقاساتي') }}</h2>
+                <p class="text-muted small mb-3">{{ __('اكتب طولك ووزنك مرة وحدة، ونقترح عليك المقاس على كل قطعة لبس. الاقتراح بيتحسّن من المرتجعات اللي سببها المقاس.') }}</p>
+                <form action="{{ route('profile.measurements.update') }}" method="POST" class="row g-2 align-items-end">
+                    @csrf
+                    @method('PUT')
+                    <div class="col-6">
+                        <label class="form-label small mb-1" for="measure_height">{{ __('الطول (سم)') }}</label>
+                        <input type="number" name="height_cm" id="measure_height" class="form-control" min="100" max="230" required value="{{ old('height_cm', $user->height_cm) }}" placeholder="170">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-1" for="measure_weight">{{ __('الوزن (كغ)') }}</label>
+                        <input type="number" name="weight_kg" id="measure_weight" class="form-control" min="25" max="250" required value="{{ old('weight_kg', $user->weight_kg) }}" placeholder="70">
+                    </div>
+                    @error('height_cm') <div class="text-danger small">{{ $message }}</div> @enderror
+                    @error('weight_kg') <div class="text-danger small">{{ $message }}</div> @enderror
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-outline-primary btn-sm">{{ __('حفظ مقاساتي') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     @endif
 
     <div class="card">

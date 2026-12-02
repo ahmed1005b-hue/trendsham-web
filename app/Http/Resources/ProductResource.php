@@ -95,6 +95,8 @@ class ProductResource extends JsonResource
             'is_favorited' => $this->when(isset($this->is_favorited), (bool) ($this->is_favorited ?? false)),
             'will_earn_points' => $this->when(isset($this->will_earn_points), (int) ($this->will_earn_points ?? 0)),
             'store_coupons' => $this->when(isset($this->store_coupons), fn () => $this->store_coupons),
+            // مساعد المقاسات (صفحة القطعة فقط): login / needs_measurements / ok + size
+            'size_advice' => $this->when(isset($this->size_advice), fn () => $this->size_advice),
             'created_at' => $this->created_at,
         ];
 

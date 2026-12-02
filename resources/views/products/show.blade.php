@@ -93,11 +93,17 @@
                     <div class="mb-3">
                         <label class="form-label small fw-bold d-block">المقاس:</label>
                         <div class="d-flex flex-wrap gap-2" id="variant-sizes">
+                            @php $suggestedSize = ($sizeAdvice['status'] ?? null) === 'ok' ? $sizeAdvice['size'] : null; @endphp
+                            @php $activeSize = $suggestedSize && $sizes->contains(fn ($v) => \App\Services\SizeAdvisor::letter((string) $v->size) === $suggestedSize) ? $suggestedSize : null; @endphp
                             @foreach ($sizes as $v)
-                                <button type="button" class="variant-size-btn btn btn-outline-secondary btn-sm {{ $loop->first ? 'active' : '' }}" data-size="{{ $v->size }}">{{ $v->size }}</button>
+                                @php $isSuggested = $activeSize !== null && \App\Services\SizeAdvisor::letter((string) $v->size) === $activeSize; @endphp
+                                <button type="button" class="variant-size-btn btn btn-outline-secondary btn-sm {{ ($activeSize === null ? $loop->first : $isSuggested) ? 'active' : '' }}" data-size="{{ $v->size }}">{{ $v->size }}@if ($isSuggested) <i class="bi bi-star-fill text-warning" title="{{ __('مقترح لك') }}" aria-label="{{ __('مقترح لك') }}"></i>@endif</button>
                             @endforeach
                         </div>
                     </div>
+                @endif
+                @if ($sizeAdvice)
+                    @include('products._size-advice')
                 @endif
                 <p id="variant-stock" class="small mb-3"></p>
             @elseif ($product->stock_quantity > 0)

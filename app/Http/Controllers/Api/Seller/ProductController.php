@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use App\Services\ImageUploadService;
+use App\Services\PhotoStudio\PhotoStudio;
 use App\Services\ProductVariantSync;
 use App\Support\ProductOptions;
 use Illuminate\Http\Request;
@@ -55,6 +56,7 @@ class ProductController extends Controller
         }
 
         $this->storeImages($request, $product);
+        app(PhotoStudio::class)->enhanceNewImages($request->boolean('enhance_images'), $product, 0);
         app(ProductVariantSync::class)->sync($request, $product, false);
 
         return new ProductResource($product->load('images', 'category', 'variants'));
@@ -84,7 +86,9 @@ class ProductController extends Controller
             $product, (int) $validated['stock_quantity'], ProductVariantSync::snapshot($request)['product'], 'تعديل يدوي عبر التطبيق',
         );
 
+        $lastImageId = (int) $product->images()->max('id');
         $newImages = $this->storeImages($request, $product);
+        app(PhotoStudio::class)->enhanceNewImages($request->boolean('enhance_images'), $product, $lastImageId);
         app(ProductVariantSync::class)->sync($request, $product, $request->boolean('replace_variants') || $request->has('variant_size') || $request->has('variant_color'));
         $backToReview = $product->returnToReviewIf($contentChanged || $newImages > 0);
 

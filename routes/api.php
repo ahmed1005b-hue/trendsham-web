@@ -82,6 +82,7 @@ use App\Http\Controllers\Api\Seller\WalletController as SellerWalletController;
 use App\Http\Controllers\Api\SellerReviewController;
 use App\Http\Controllers\Api\ShamCashController;
 use App\Http\Controllers\Api\ShippingCenterController;
+use App\Http\Controllers\Api\SizeProfileController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\Api\SocialLinkController;
 use App\Http\Controllers\Api\StoreFollowController;
@@ -164,6 +165,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/profile/followed-stores', [ProfileController::class, 'followedStores']);
         Route::put('/profile', [ProfileController::class, 'update']);
         Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:verify');
+        Route::put('/profile/measurements', [SizeProfileController::class, 'update'])->middleware('throttle:20,1');
         Route::get('/profile/account', [AccountClosureController::class, 'show']);
         Route::post('/profile/account/deactivate', [AccountClosureController::class, 'deactivate'])->middleware('throttle:5,1');
         Route::post('/profile/account/delete', [AccountClosureController::class, 'destroy'])->middleware('throttle:5,1');

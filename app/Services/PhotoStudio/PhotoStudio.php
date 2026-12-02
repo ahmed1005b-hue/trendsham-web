@@ -2,6 +2,8 @@
 
 namespace App\Services\PhotoStudio;
 
+use App\Jobs\EnhanceProductImage;
+use App\Models\Product;
 use App\Models\ProductImage;
 use App\Services\ProductThumbnailService;
 use DomainException;
@@ -35,6 +37,25 @@ class PhotoStudio
     public function enabled(): bool
     {
         return $this->remover->available();
+    }
+
+    /**
+     * "حسّن صوري تلقائياً": صور المنتج الجديدة (بعد $afterImageId) تُحسَّن في الخلفية.
+     *
+     * @return int عدد الصور التي ستُحسَّن
+     */
+    public function enhanceNewImages(bool $requested, Product $product, int $afterImageId): int
+    {
+        if (! $requested || ! $this->enabled()) {
+            return 0;
+        }
+
+        $ids = $product->images()->where('id', '>', $afterImageId)->whereNull('original_path')->pluck('id');
+        foreach ($ids as $id) {
+            EnhanceProductImage::dispatch($id);
+        }
+
+        return $ids->count();
     }
 
     /** @return list<string> */

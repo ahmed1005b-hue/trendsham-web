@@ -150,6 +150,15 @@
             <input id="product-images-input" type="file" name="images[]" class="d-none" multiple accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
             <div id="imagePreviewGrid" class="d-flex flex-wrap gap-2"></div>
             <div id="imagePreviewEmpty" class="text-muted small py-3 text-center border rounded-2" style="border-style:dashed !important;">لم تُختر صور بعد — اضغط «اختيار صور» لإضافة عدة صور.</div>
+            @if (app(\App\Services\PhotoStudio\PhotoStudio::class)->enabled())
+                <div class="form-check mt-2">
+                    <input class="form-check-input" type="checkbox" name="enhance_images" value="1" id="enhance_images" @checked(old('enhance_images'))>
+                    <label class="form-check-label small" for="enhance_images">
+                        <i class="bi bi-magic text-primary" aria-hidden="true"></i> {{ __('حسّن صوري تلقائياً') }}
+                        <span class="text-muted d-block">{{ __('نشيل خلفية الصور الجديدة ونحط خلفية بيضاء نظيفة خلال دقيقة. الصورة الأصلية بتضل محفوظة.') }}</span>
+                    </label>
+                </div>
+            @endif
         </div>
     </div>
 </div>
