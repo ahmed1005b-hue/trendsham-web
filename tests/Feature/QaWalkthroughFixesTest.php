@@ -118,6 +118,24 @@ class QaWalkthroughFixesTest extends TestCase
             ->assertSee('السعر قبل الخصم لا يزيد على ضعف السعر الحالي');
     }
 
+    public function test_app_product_lists_name_the_store_that_sells_the_product(): void
+    {
+        $category = Category::create(['name' => 'قسم', 'slug' => 'c-'.Str::random(5), 'is_active' => true]);
+        $product = Product::create([
+            'vendor_id' => $this->stores[1]->id, 'category_id' => $category->id, 'name' => 'مطرقة', 'slug' => 'p-'.Str::random(6),
+            'sku' => 'S-'.Str::random(8), 'price' => 10000, 'stock_quantity' => 5, 'status' => 'active', 'admin_approved_at' => now(),
+        ]);
+        $this->customer->favorites()->create(['product_id' => $product->id]);
+
+        // كان التطبيق يكتب «تريند شام» أو اسم القسم مكان المتجر لأن هذه القوائم لا ترسله
+        $this->getJson("/api/v1/categories/{$category->slug}")->assertOk()
+            ->assertJsonPath('data.0.vendor.store_name', 'متجر الياسمين');
+        $this->getJson('/api/v1/products')->assertOk()
+            ->assertJsonPath('data.0.vendor.store_name', 'متجر الياسمين');
+        $this->actingAs($this->customer, 'sanctum')->getJson('/api/v1/favorites')->assertOk()
+            ->assertJsonPath('data.0.vendor.store_name', 'متجر الياسمين');
+    }
+
     public function test_page_links_use_the_site_style(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'status' => 'active']);

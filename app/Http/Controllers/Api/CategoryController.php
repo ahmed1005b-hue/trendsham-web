@@ -22,7 +22,7 @@ class CategoryController extends Controller
         $products = Product::query()
             ->inCategory($category)
             ->publiclyVisible()
-            ->with(['primaryImage', 'images', 'activeDailyDeal'])
+            ->with(['primaryImage', 'images', 'category', 'vendor', 'activeDailyDeal'])
             ->priceBetween($request->get('min_price'), $request->get('max_price'))
             ->applySort($request->get('sort'))
             ->paginate(min(max((int) $request->get('per_page', 20), 1), 100));

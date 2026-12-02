@@ -42,7 +42,7 @@ class DailyDealController extends Controller
                 ]),
             ]);
         }
-        $deal = DailyDeal::with('product.primaryImage', 'product.images')
+        $deal = DailyDeal::with('product.primaryImage', 'product.images', 'product.vendor')
             ->where('is_active', true)
             ->where('starts_at', '<=', now())
             ->where('ends_at', '>=', now())

@@ -24,7 +24,7 @@ class ProductController extends Controller
         }
 
         $products = Product::publiclyVisible()
-            ->with(['primaryImage', 'images', 'category', 'activeDailyDeal'])
+            ->with(['primaryImage', 'images', 'category', 'vendor', 'activeDailyDeal'])
             ->withCount('reviews')
             ->withAvg('reviews', 'rating')
             ->priceBetween($request->get('min_price'), $request->get('max_price'))

@@ -11,9 +11,11 @@ class FavoriteController extends Controller
 {
     public function index(Request $request)
     {
-        $favorites = $request->user()->favorites()->with('product.primaryImage')->latest()->get();
+        $favorites = $request->user()->favorites()
+            ->with(['product.primaryImage', 'product.images', 'product.category', 'product.vendor', 'product.activeDailyDeal'])
+            ->latest()->get();
 
-        return ProductResource::collection($favorites->pluck('product'));
+        return ProductResource::collection($favorites->pluck('product')->filter()->values());
     }
 
     public function toggle(Request $request, Product $product)
