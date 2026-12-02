@@ -46,6 +46,9 @@ class SellerWebAccessTest extends TestCase
         ]],
         ['DELETE', 'seller/products/{product}/images/{image}', 'image', []],
         ['POST', 'seller/products/{product}/images/{image}/primary', 'image', []],
+        ['GET', 'seller/products/{product}/images/{image}/studio', 'image', []],
+        ['POST', 'seller/products/{product}/images/{image}/studio', 'image', ['scene' => 'white']],
+        ['DELETE', 'seller/products/{product}/images/{image}/studio', 'image', []],
         ['DELETE', 'seller/stories/{story}', 'story', []],
         ['DELETE', 'seller/wallet/payment-methods/{paymentMethod}', 'paymentMethod', []],
         ['POST', 'seller/wallet/payment-methods/{paymentMethod}/default', 'paymentMethod', []],
@@ -220,6 +223,8 @@ class SellerWebAccessTest extends TestCase
         $before = $b['image']->fresh()->getAttributes();
         $this->assertWebDenied($this->delete($uri), "DELETE $uri", $this->identifyingValues($b), 'images/'.$b['image']->id);
         $this->assertWebDenied($this->post($uri.'/primary'), "POST $uri/primary", $this->identifyingValues($b), 'images/'.$b['image']->id);
+        $this->assertWebDenied($this->post($uri.'/studio', ['scene' => 'white']), "POST $uri/studio", $this->identifyingValues($b), 'images/'.$b['image']->id);
+        $this->assertWebDenied($this->delete($uri.'/studio'), "DELETE $uri/studio", $this->identifyingValues($b), 'images/'.$b['image']->id);
 
         $this->assertNotNull($b['image']->fresh(), 'image of B was deleted');
         $this->assertEquals($this->stableAttributes($before), $this->stableAttributes($b['image']->fresh()->getAttributes()));

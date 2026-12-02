@@ -11,11 +11,21 @@
 </nav>
 
 <div class="container">
+    @if (session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+    @if (session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
     @if ($product->images->count())
         <div class="card mb-3">
             <div class="card-body">
                 <h2 class="h6 mb-3">صور المنتج الحالية</h2>
                 <p class="text-muted small">اربط الصورة بلون (اختياري) لتظهر عند اختيار هذا اللون، ثم احفظ المنتج.</p>
+                @php $photoStudioEnabled = app(\App\Services\PhotoStudio\PhotoStudio::class)->enabled(); @endphp
+                @if ($photoStudioEnabled)
+                    <p class="small mb-3"><i class="bi bi-magic text-primary" aria-hidden="true"></i> {{ __('اضغط "تحسين" تحت أي صورة: نشيل خلفيتها ونحط خلفية بيضاء أو مشهد احترافي.') }}</p>
+                @endif
                 <div class="d-flex gap-3 flex-wrap">
                     @foreach ($product->images as $image)
                         <div class="position-relative border rounded p-2" style="width: 132px;">
@@ -37,6 +47,11 @@
                                 @endunless
                                 <button type="submit" form="delete-image-{{ $image->id }}" class="btn btn-outline-danger btn-sm flex-grow-1 p-0" style="font-size:.65rem;" title="حذف الصورة"><i class="bi bi-trash"></i></button>
                             </div>
+                            @if ($photoStudioEnabled)
+                                <a href="{{ route('seller.products.images.studio', [$product, $image]) }}" class="btn btn-outline-primary btn-sm w-100 mt-1 p-0" style="font-size:.7rem;" data-ts-studio-link>
+                                    <i class="bi bi-magic" aria-hidden="true"></i> {{ $image->original_path ? __('تغيير الخلفية') : __('تحسين') }}
+                                </a>
+                            @endif
                         </div>
                     @endforeach
                 </div>
@@ -59,3 +74,15 @@
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('[data-ts-studio-link]');
+    if (!link || link.classList.contains('disabled')) return;
+    link.classList.add('disabled');
+    link.setAttribute('aria-disabled', 'true');
+    link.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> ' + @json(__('جاري التجهيز...'));
+});
+</script>
+@endpush

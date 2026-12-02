@@ -67,6 +67,7 @@ use App\Http\Controllers\Api\Seller\DashboardController as SellerDashboardContro
 use App\Http\Controllers\Api\Seller\IdentityDocumentController;
 use App\Http\Controllers\Api\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Api\Seller\PaymentMethodController;
+use App\Http\Controllers\Api\Seller\PhotoStudioController as SellerPhotoStudioController;
 use App\Http\Controllers\Api\Seller\ProductController as SellerProductController;
 use App\Http\Controllers\Api\Seller\ProductOptionsController;
 use App\Http\Controllers\Api\Seller\ProfileController as SellerProfileController;
@@ -284,6 +285,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/low-stock', [SellerProductController::class, 'lowStock']);
         Route::delete('/products/{product}/images/{imageId}', [SellerProductController::class, 'destroyImage']);
         Route::post('/products/{product}/images/{imageId}/primary', [SellerProductController::class, 'setPrimaryImage']);
+        Route::get('/products/{product}/images/{imageId}/studio', [SellerPhotoStudioController::class, 'show'])->middleware('throttle:10,1');
+        Route::post('/products/{product}/images/{imageId}/studio', [SellerPhotoStudioController::class, 'update'])->middleware('throttle:20,1');
+        Route::delete('/products/{product}/images/{imageId}/studio', [SellerPhotoStudioController::class, 'destroy']);
 
         Route::get('/orders', [SellerOrderController::class, 'index']);
 

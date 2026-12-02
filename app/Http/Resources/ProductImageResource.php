@@ -23,6 +23,8 @@ class ProductImageResource extends JsonResource
             'color_name' => $this->color_name,
             'color_hex' => ProductOptions::hexFor($this->color, $this->color_name),
             'is_primary' => (bool) $this->is_primary,
+            // حسّنها البائع في استوديو الصور، فيقدر يرجع للأصل.
+            'studio_edited' => $this->original_path !== null,
         ];
     }
 }

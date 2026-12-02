@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PhotoStudio\PhotoStudio;
 use App\Services\ProductThumbnailService;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -33,6 +34,7 @@ class ProductImage extends Model
         });
         static::deleted(function (self $image): void {
             app(ProductThumbnailService::class)->delete($image->path);
+            app(PhotoStudio::class)->forget($image);
         });
     }
 

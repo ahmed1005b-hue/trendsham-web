@@ -36,6 +36,9 @@ class SellerApiAccessTest extends TestCase
         ['PUT', 'api/v1/seller/products/{product}/quick-stock', 'product', ['set' => 99]],
         ['DELETE', 'api/v1/seller/products/{product}/images/{image}', 'image', []],
         ['POST', 'api/v1/seller/products/{product}/images/{image}/primary', 'image', []],
+        ['GET', 'api/v1/seller/products/{product}/images/{image}/studio', 'image', []],
+        ['POST', 'api/v1/seller/products/{product}/images/{image}/studio', 'image', ['scene' => 'white']],
+        ['DELETE', 'api/v1/seller/products/{product}/images/{image}/studio', 'image', []],
         ['DELETE', 'api/v1/seller/stories/{story}', 'story', []],
         ['DELETE', 'api/v1/seller/wallet/payment-methods/{paymentMethod}', 'paymentMethod', []],
         ['POST', 'api/v1/seller/wallet/payment-methods/{paymentMethod}/default', 'paymentMethod', []],
@@ -120,6 +123,9 @@ class SellerApiAccessTest extends TestCase
         $before = $b['image']->fresh()->getAttributes();
         $this->assertDenied($this->deleteJson($uri), "DELETE $uri");
         $this->assertDenied($this->postJson($uri.'/primary'), "POST $uri/primary");
+        $this->assertDenied($this->getJson($uri.'/studio'), "GET $uri/studio");
+        $this->assertDenied($this->postJson($uri.'/studio', ['scene' => 'white']), "POST $uri/studio");
+        $this->assertDenied($this->deleteJson($uri.'/studio'), "DELETE $uri/studio");
 
         $this->assertNotNull($b['image']->fresh(), 'image of B was deleted');
         $this->assertEquals($this->stableAttributes($before), $this->stableAttributes($b['image']->fresh()->getAttributes()));

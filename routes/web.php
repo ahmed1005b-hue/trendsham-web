@@ -74,6 +74,7 @@ use App\Http\Controllers\Seller\CouponCampaignController as SellerCouponControll
 use App\Http\Controllers\Seller\DailyDealController as SellerDailyDealController;
 use App\Http\Controllers\Seller\DashboardController as SellerDashboard;
 use App\Http\Controllers\Seller\OrderController as SellerOrderController;
+use App\Http\Controllers\Seller\PhotoStudioController as SellerPhotoStudioController;
 use App\Http\Controllers\Seller\ProductController as SellerProductController;
 use App\Http\Controllers\Seller\QuestionController;
 use App\Http\Controllers\Seller\ReturnController as SellerReturnController;
@@ -441,6 +442,10 @@ Route::middleware(['auth', 'role:seller', 'seller.store'])->prefix('seller')->na
     Route::delete('/products/{product}', [SellerProductController::class, 'destroy'])->name('products.destroy');
     Route::delete('/products/{product}/images/{image}', [SellerProductController::class, 'destroyImage'])->name('products.images.destroy');
     Route::post('/products/{product}/images/{image}/primary', [SellerProductController::class, 'setPrimaryImage'])->name('products.images.setPrimary');
+    // استوديو الصور: القصّ يشغّل نموذج ذكاء اصطناعي على السيرفر، فالطلبات محدودة.
+    Route::get('/products/{product}/images/{image}/studio', [SellerPhotoStudioController::class, 'show'])->middleware('throttle:10,1')->name('products.images.studio');
+    Route::post('/products/{product}/images/{image}/studio', [SellerPhotoStudioController::class, 'update'])->middleware('throttle:20,1')->name('products.images.studio.apply');
+    Route::delete('/products/{product}/images/{image}/studio', [SellerPhotoStudioController::class, 'destroy'])->name('products.images.studio.restore');
 
     Route::get('/orders', [SellerOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [SellerOrderController::class, 'show'])->name('orders.show');

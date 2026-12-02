@@ -42,6 +42,8 @@ use App\Policies\UserAddressPolicy;
 use App\Policies\WithdrawalRequestPolicy;
 use App\Referrals\ReferralCookie;
 use App\Returns\Models\ReturnRequest;
+use App\Services\PhotoStudio\BackgroundRemover;
+use App\Services\PhotoStudio\LocalBackgroundRemover;
 use App\Showcases\ShowcaseWallet;
 use App\Showcases\WalletBridge;
 use App\Support\RateLimits;
@@ -63,6 +65,12 @@ class AppServiceProvider extends ServiceProvider
 
             return $brain instanceof AssistantBrain ? $brain : $app->make(RuleBasedBrain::class);
         });
+
+        $this->app->bind(BackgroundRemover::class, fn () => new LocalBackgroundRemover(
+            config('services.photo_studio.python'),
+            config('services.photo_studio.model'),
+            (int) config('services.photo_studio.timeout'),
+        ));
     }
 
     public function boot(): void

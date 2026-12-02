@@ -12,6 +12,12 @@ return [
     'anthropic' => [
         'api_key' => env('ANTHROPIC_API_KEY'),
     ],
+    // استوديو صور المنتجات: إزالة الخلفية مجاناً على السيرفر (انظر .env.example).
+    'photo_studio' => [
+        'python' => env('PHOTO_STUDIO_PYTHON'),
+        'model' => env('PHOTO_STUDIO_MODEL'),
+        'timeout' => (int) env('PHOTO_STUDIO_TIMEOUT', 120),
+    ],
     'twilio' => [
         'sid' => env('TWILIO_SID'),
         'token' => env('TWILIO_TOKEN'),
