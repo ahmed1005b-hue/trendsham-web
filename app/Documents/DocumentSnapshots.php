@@ -22,7 +22,7 @@ final class DocumentSnapshots
     {
         $order->loadMissing('items.vendor', 'shipments');
         $cancelled = $order->shipments->where('status', 'cancelled');
-        $cancelledStores = $cancelled->pluck('seller_profile_id')->all();
+        $cancelledStores = $order->cancelledStoreIds();
         $giftUsed = (int) $order->gift_balance_used;
 
         return [

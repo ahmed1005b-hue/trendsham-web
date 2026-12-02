@@ -3968,5 +3968,8 @@
     "وزّع كوبونات على العملاء": "it has issued coupons to customers",
     "السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي.": "The price before discount must be higher than the current price.",
     "تم تحديث المنتج. تغيّر الاسم أو الوصف أو القسم أو الصور، فهو بانتظار موافقة الإدارة من جديد قبل ظهوره للزوار.": "Product updated. Its name, description, category or photos changed, so it awaits admin approval again before visitors see it.",
-    "فتحت لوحة المتجر. كل ما تفعله داخلها يُسجَّل باسمك ويراه البائع.": "You opened the store panel. Everything you do inside is logged under your name and shown to the seller."
+    "فتحت لوحة المتجر. كل ما تفعله داخلها يُسجَّل باسمك ويراه البائع.": "You opened the store panel. Everything you do inside is logged under your name and shown to the seller.",
+    "لم يُحفظ المنتج. صحّح ما يلي:": "The product was not saved. Please fix the following:",
+    "حالة الطرد تتقدم للأمام فقط، فلا يرجع إلى حالة سابقة.": "A parcel's status only moves forward; it cannot go back to an earlier status.",
+    "أُلغي طرده": "Parcel cancelled"
 }

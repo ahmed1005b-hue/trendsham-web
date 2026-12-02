@@ -21,6 +21,8 @@ class ShipmentController extends Controller
 
     public const DELIVERED_MESSAGE = 'سُلّم هذا الطرد فلا تتغيّر حالته. أي مشكلة بعد التسليم تكون بطلب إرجاع.';
 
+    public const BACKWARD_MESSAGE = 'حالة الطرد تتقدم للأمام فقط، فلا يرجع إلى حالة سابقة.';
+
     public const SHIPPED_CANCEL_MESSAGE = 'شُحن هذا الطرد فلا يُلغى. إن رفض الزبون الاستلام سجّل «رفض الاستلام»، وإن استلمه فالإرجاع يكون بطلب إرجاع.';
 
     public function update(Request $request, Order $order, Shipment $shipment)
@@ -121,6 +123,10 @@ class ShipmentController extends Controller
             throw new \DomainException(self::DELIVERED_MESSAGE);
         }
         $shipped = (ParcelService::RANK[$locked->status] ?? 0) >= 2;
+        // الطرد يتقدم للأمام فقط: الرجوع من «تم الشحن» إلى «قيد المراجعة» كان يسمح بإلغاء طرد خرج فعلاً
+        if ($to !== 'cancelled' && (ParcelService::RANK[$to] ?? 0) < (ParcelService::RANK[$locked->status] ?? 0)) {
+            throw new \DomainException(self::BACKWARD_MESSAGE);
+        }
         if ($to === 'cancelled') {
             if ($shipped) {
                 throw new \DomainException(self::SHIPPED_CANCEL_MESSAGE);

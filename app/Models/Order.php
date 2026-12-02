@@ -161,6 +161,16 @@ class Order extends Model
         return $this->hasMany(Shipment::class);
     }
 
+    /**
+     * متاجر أُلغي طردها في هذا الطلب: منتجاتها تبقى في سجل الطلب لكنها خارج المبلغ.
+     *
+     * @return list<int>
+     */
+    public function cancelledStoreIds(): array
+    {
+        return $this->shipments->where('status', 'cancelled')->pluck('seller_profile_id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
     public function getFormattedTotalAttribute(): string
     {
         return number_format($this->total / 100).' ل.س';

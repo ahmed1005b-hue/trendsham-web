@@ -92,7 +92,7 @@ class ParityReviewFixesTest extends TestCase
         $order->shipments()->update(['status' => 'shipped']);
         $this->actingAs($this->employee(), 'sanctum')->getJson("/api/v1/employee/orders/{$order->id}")
             ->assertJsonPath('data.next_statuses', ['delivered'])
-            ->assertJsonPath('data.shipments.0.next_statuses', ['pending', 'processing', 'in_transit', 'delivered']);
+            ->assertJsonPath('data.shipments.0.next_statuses', ['in_transit', 'delivered']);
 
         // الزبون لا يرى أدوات الفريق
         $this->actingAs($customer, 'sanctum')->getJson("/api/v1/orders/{$order->id}")

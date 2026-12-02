@@ -3969,5 +3969,8 @@
     "وزّع كوبونات على العملاء": "müşterilere kupon dağıtmış",
     "السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي.": "İndirim öncesi fiyat mevcut fiyattan yüksek olmalıdır.",
     "تم تحديث المنتج. تغيّر الاسم أو الوصف أو القسم أو الصور، فهو بانتظار موافقة الإدارة من جديد قبل ظهوره للزوار.": "Ürün güncellendi. Adı, açıklaması, kategorisi veya fotoğrafları değiştiği için ziyaretçilere görünmeden önce yeniden yönetici onayı bekliyor.",
-    "فتحت لوحة المتجر. كل ما تفعله داخلها يُسجَّل باسمك ويراه البائع.": "Mağaza panelini açtınız. İçeride yaptığınız her şey adınıza kaydedilir ve satıcıya gösterilir."
+    "فتحت لوحة المتجر. كل ما تفعله داخلها يُسجَّل باسمك ويراه البائع.": "Mağaza panelini açtınız. İçeride yaptığınız her şey adınıza kaydedilir ve satıcıya gösterilir.",
+    "لم يُحفظ المنتج. صحّح ما يلي:": "Ürün kaydedilmedi. Lütfen şunları düzeltin:",
+    "حالة الطرد تتقدم للأمام فقط، فلا يرجع إلى حالة سابقة.": "Kargo durumu yalnızca ileri gider; önceki bir duruma geri dönemez.",
+    "أُلغي طرده": "Kargosu iptal edildi"
 }

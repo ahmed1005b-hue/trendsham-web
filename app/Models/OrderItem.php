@@ -122,9 +122,18 @@ class OrderItem extends Model
         return $this->hasMany(SellerReview::class);
     }
 
+    /** يُقيَّم المنتج بعد وصول طرده هو: لا طرد ملغى، ولا انتظار بقية متاجر الطلب. */
     public function canBeReviewed(): bool
     {
-        return $this->order->status === 'delivered' && ! $this->review;
+        return ! $this->review && $this->parcelDelivered();
+    }
+
+    /** طرد متجر هذا المنتج وصل للزبون (طلب قديم بلا طرود: حالة الطلب نفسها). */
+    public function parcelDelivered(): bool
+    {
+        $parcel = Shipment::where('order_id', $this->order_id)->where('seller_profile_id', $this->vendor_id)->first();
+
+        return $parcel ? $parcel->status === 'delivered' : $this->order?->status === 'delivered';
     }
 
     public function getFormattedSubtotalAttribute(): string

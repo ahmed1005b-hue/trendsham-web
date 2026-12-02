@@ -48,10 +48,16 @@
                 <div class="card mb-3">
                     <div class="card-body">
                         <h2 class="h6 mb-3">المنتجات</h2>
+                        @php $cancelledStores = $order->cancelledStoreIds(); @endphp
                         @foreach ($order->items as $item)
-                            <div class="d-flex justify-content-between small mb-2 pb-2 border-bottom">
-                                <span translate="no">{{ $item->product_name }}</span> × {{ $item->quantity }} @if ($item->is_gift) <span class="badge text-bg-warning">هدية</span>@endif
-                                <span>{{ $item->formatted_subtotal }}</span>
+                            @php $itemCancelled = in_array((int) $item->vendor_id, $cancelledStores, true); @endphp
+                            <div class="d-flex justify-content-between small mb-2 pb-2 border-bottom {{ $itemCancelled ? 'text-muted' : '' }}">
+                                <span>
+                                    <span translate="no" @class(['text-decoration-line-through' => $itemCancelled])>{{ $item->product_name }}</span> × {{ $item->quantity }}
+                                    @if ($item->is_gift) <span class="badge text-bg-warning">هدية</span>@endif
+                                    @if ($itemCancelled) <span class="badge text-bg-secondary">{{ __('أُلغي طرده') }}</span>@endif
+                                </span>
+                                <span @class(['text-decoration-line-through' => $itemCancelled])>{{ $item->formatted_subtotal }}</span>
                             </div>
                             @if ($item->canBeReviewed())
                                 <form action="{{ route('customer.reviews.store', $item) }}" method="POST"

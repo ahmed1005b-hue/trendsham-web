@@ -32,14 +32,18 @@
                     <table class="table small">
                         <thead><tr><th>المنتج</th><th>البائع</th><th>الكمية</th><th>الإجمالي</th><th>حالة العمولة</th></tr></thead>
                         <tbody>
+                            @php $cancelledStores = $order->cancelledStoreIds(); @endphp
                             @foreach ($order->items as $item)
-                                <tr>
+                                @php $itemCancelled = in_array((int) $item->vendor_id, $cancelledStores, true); @endphp
+                                <tr @class(['text-muted' => $itemCancelled])>
                                     <td translate="no">{{ $item->product_name }} @if ($item->is_gift) <span class="badge text-bg-warning">هدية</span>@endif</td>
                                     <td translate="no">{{ $item->vendor->store_name }}</td>
                                     <td>{{ $item->quantity }}</td>
-                                    <td>{{ $item->formatted_subtotal }}</td>
+                                    <td @class(['text-decoration-line-through' => $itemCancelled])>{{ $item->formatted_subtotal }}</td>
                                     <td>
-                                        @if ($item->commission_settled_at)
+                                        @if ($itemCancelled)
+                                            <span class="badge text-bg-secondary">{{ __('أُلغي طرده') }}</span>
+                                        @elseif ($item->commission_settled_at)
                                             <span class="badge bg-success">تمت التسوية</span>
                                         @else
                                             <span class="badge bg-secondary">بانتظار التسليم</span>
@@ -234,8 +238,10 @@
                                 <div class="mb-2">
                                     <label class="form-label small">{{ __('حالة الطرد') }}</label>
                                     <select name="status" class="form-select form-select-sm" data-parcel-status @disabled($parcelLocked)>
+                                        @php $allowedParcelStatuses = [$shipment->status, ...\App\Http\Controllers\Admin\ShipmentController::nextParcelStatuses($shipment, $order)]; @endphp
                                         @foreach (\Illuminate\Support\Arr::except(\App\Models\Shipment::STATUS_LABELS, $shipment->status === 'returned' ? [] : ['returned']) as $value => $label)
-                                            @continue($value === 'cancelled' && $parcelShipped && $shipment->status !== 'cancelled')
+                                            {{-- الحالات التي يقبلها الخادم فقط (للأمام، ولا إلغاء بعد الشحن) --}}
+                                            @continue(! in_array($value, $allowedParcelStatuses, true))
                                             <option value="{{ $value }}" @selected($shipment->status === $value)>{{ __($label) }}</option>
                                         @endforeach
                                     </select>

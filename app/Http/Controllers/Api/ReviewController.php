@@ -21,15 +21,15 @@ class ReviewController extends Controller
         ]);
 
         $review = DB::transaction(function () use ($product, $request, $validated) {
+            // آخر شراء وصل طرده هو (نفس شرط canBeReviewed)
             $orderItem = OrderItem::query()
                 ->where('product_id', $product->id)
-                ->whereHas('order', fn ($query) => $query
-                    ->where('user_id', $request->user()->id)
-                    ->where('status', 'delivered'))
+                ->whereHas('order', fn ($query) => $query->where('user_id', $request->user()->id))
                 ->whereDoesntHave('review')
                 ->latest()
                 ->lockForUpdate()
-                ->first();
+                ->get()
+                ->first(fn (OrderItem $item) => $item->canBeReviewed());
 
             abort_unless($orderItem, 422, 'يمكنك تقييم المنتج بعد شرائه واستلامه، ولمرة واحدة لكل عملية شراء.');
 

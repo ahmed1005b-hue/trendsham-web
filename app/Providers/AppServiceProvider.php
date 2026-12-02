@@ -45,6 +45,7 @@ use App\Returns\Models\ReturnRequest;
 use App\Showcases\ShowcaseWallet;
 use App\Showcases\WalletBridge;
 use App\Support\RateLimits;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -67,6 +68,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimits::register();
+
+        // أزرار الصفحات بشكل Bootstrap (الموقع لا يحمّل Tailwind، فكانت تظهر أسهماً ضخمة وأزراراً مكررة)
+        Paginator::useBootstrapFive();
 
         // Security/launch: force HTTPS for generated URLs in production or when the app URL is HTTPS.
         // This protects payment redirects/return/webhook endpoint URLs behind TLS.

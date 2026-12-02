@@ -1,5 +1,17 @@
 @csrf
 
+@if ($errors->any())
+    {{-- كل أخطاء الحفظ في مكان واحد: لا يُرفض المنتج دون أن يعرف البائع السبب --}}
+    <div class="alert alert-danger" role="alert">
+        <div class="fw-bold mb-1">{{ __('لم يُحفظ المنتج. صحّح ما يلي:') }}</div>
+        <ul class="mb-0 small">
+            @foreach ($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
 <div class="row g-3">
     <div class="col-md-8">
         <label for="product-name" class="form-label">اسم المنتج</label>
@@ -87,6 +99,7 @@
     <div class="col-md-3">
         <label for="product-compare-at-price" class="form-label">السعر قبل الخصم (اختياري)</label>
         <input id="product-compare-at-price" type="number" step="0.01" name="compare_at_price" autocomplete="off" class="form-control" value="{{ old('compare_at_price', isset($product) && $product->compare_at_price ? $product->compare_at_price / 100 : '') }}">
+        @error('compare_at_price') <div class="text-danger small">{{ $message }}</div> @enderror
     </div>
     <div class="col-md-3">
         <label for="product-status" class="form-label">الحالة</label>
