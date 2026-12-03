@@ -17,7 +17,13 @@
                             <td class="fw-semibold">{{ $order->order_number }}</td>
                             <td class="text-muted small">{{ $order->created_at->format('Y-m-d') }}</td>
                             <td>{{ $order->formatted_total }}</td>
-                            <td><span class="ts-order-chip {{ $order->status }}">{{ $label }}</span></td>
+                            <td>
+                                @if (in_array($order->id, $awaitingPayment, true))
+                                    <span class="badge text-bg-warning"><i class="bi bi-hourglass-split" aria-hidden="true"></i> {{ __('بانتظار الدفع') }}</span>
+                                @else
+                                    <span class="ts-order-chip {{ $order->status }}">{{ $label }}</span>
+                                @endif
+                            </td>
                             <td class="text-end"><a href="{{ route('customer.orders.show', $order) }}" class="btn btn-sm btn-outline-secondary">التفاصيل</a></td>
                         </tr>
                     @empty

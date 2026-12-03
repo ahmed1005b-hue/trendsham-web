@@ -71,6 +71,8 @@ class OrderResource extends JsonResource
             'sham_cash' => $this->sellerTotals === null && $payment?->method === ShamCash::METHOD && ($shamCash = ShamCash::instructions($this->resource))
                 ? ['amount' => $shamCash['amount'] / 100] + $shamCash
                 : null,
+            // طلب بطاقة ينتظر الدفع: آخر وقت للدفع قبل الإلغاء التلقائي (لا يراه البائع)
+            'card_payment_deadline' => $this->sellerTotals === null ? $this->cardPaymentDeadline()?->toIso8601String() : null,
             'archived_at' => $this->archived_at,
             'subtotal' => $this->subtotal / 100,
             'shipping_fee' => $this->shipping_fee / 100,

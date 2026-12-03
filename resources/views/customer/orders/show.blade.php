@@ -23,6 +23,28 @@
             <div class="alert alert-danger">{{ session('error') }}</div>
         @endif
 
+        {{-- طلب بطاقة لم يُدفع: لا يصل للبائع قبل الدفع، ويُلغى تلقائياً بعد المهلة --}}
+        @if ($cardDeadline = $order->cardPaymentDeadline())
+            @if ($cardDeadline->isFuture())
+                <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" id="card-payment-due">
+                    <span>
+                        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                        <strong>{{ __('هذا الطلب بانتظار الدفع.') }}</strong>
+                        {{ __('ادفع خلال :minutes دقيقة، وإلا بينلغي الطلب لحاله.', ['minutes' => max(1, (int) ceil(now()->diffInSeconds($cardDeadline) / 60))]) }}
+                        <span class="d-block small text-muted">{{ __('الطلب ما بيوصل للبائع إلا بعد ما يتأكد الدفع.') }}</span>
+                    </span>
+                    <a href="{{ route('customer.checkout.pay', $order) }}" class="btn btn-success">
+                        <i class="bi bi-credit-card" aria-hidden="true"></i> {{ __('أكمل الدفع') }}
+                    </a>
+                </div>
+            @else
+                <div class="alert alert-secondary" id="card-payment-due">
+                    <i class="bi bi-hourglass-bottom" aria-hidden="true"></i>
+                    {{ __('انتهت مهلة دفع هذا الطلب، ورح ينلغي لحاله. بتقدر تطلب من جديد.') }}
+                </div>
+            @endif
+        @endif
+
         @if ($canRequestReturn)
             <div class="alert alert-light border d-flex justify-content-between align-items-center">
                 <span class="small">{{ __('وصلك الطلب وفيه مشكلة؟ بتقدر تطلب إرجاع المنتجات ضمن مدة الإرجاع.') }}</span>

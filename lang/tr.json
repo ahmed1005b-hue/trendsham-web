@@ -4053,5 +4053,10 @@
     "حفظ مقاساتي": "Ölçülerimi kaydet",
     "حسّن صوري تلقائياً": "Fotoğraflarımı otomatik iyileştir",
     "نشيل خلفية الصور الجديدة ونحط خلفية بيضاء نظيفة خلال دقيقة. الصورة الأصلية بتضل محفوظة.": "Yeni fotoğrafların arka planını kaldırıp bir dakika içinde temiz beyaz bir arka plana koyarız. Orijinal fotoğraf saklanır.",
-    "صورك عم تتحسّن، وبتجهز خلال دقيقة تقريباً.": "Fotoğraflarınız iyileştiriliyor, yaklaşık bir dakikada hazır olacak."
+    "صورك عم تتحسّن، وبتجهز خلال دقيقة تقريباً.": "Fotoğraflarınız iyileştiriliyor, yaklaşık bir dakikada hazır olacak.",
+    "هذا الطلب بانتظار الدفع.": "Bu sipariş ödeme bekliyor.",
+    "ادفع خلال :minutes دقيقة، وإلا بينلغي الطلب لحاله.": ":minutes dakika içinde ödeyin, aksi halde sipariş otomatik olarak iptal edilir.",
+    "الطلب ما بيوصل للبائع إلا بعد ما يتأكد الدفع.": "Sipariş, ödeme onaylandıktan sonra satıcıya ulaşır.",
+    "أكمل الدفع": "Ödemeyi tamamla",
+    "انتهت مهلة دفع هذا الطلب، ورح ينلغي لحاله. بتقدر تطلب من جديد.": "Bu siparişin ödeme süresi doldu ve otomatik olarak iptal edilecek. Yeniden sipariş verebilirsiniz."
 }

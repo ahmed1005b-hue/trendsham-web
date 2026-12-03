@@ -4052,5 +4052,10 @@
     "حفظ مقاساتي": "Save my measurements",
     "حسّن صوري تلقائياً": "Enhance my photos automatically",
     "نشيل خلفية الصور الجديدة ونحط خلفية بيضاء نظيفة خلال دقيقة. الصورة الأصلية بتضل محفوظة.": "We remove the background of the new photos and put them on a clean white background within a minute. The original photo stays saved.",
-    "صورك عم تتحسّن، وبتجهز خلال دقيقة تقريباً.": "Your photos are being enhanced and will be ready in about a minute."
+    "صورك عم تتحسّن، وبتجهز خلال دقيقة تقريباً.": "Your photos are being enhanced and will be ready in about a minute.",
+    "هذا الطلب بانتظار الدفع.": "This order is waiting for payment.",
+    "ادفع خلال :minutes دقيقة، وإلا بينلغي الطلب لحاله.": "Pay within :minutes minutes, or the order will be cancelled automatically.",
+    "الطلب ما بيوصل للبائع إلا بعد ما يتأكد الدفع.": "The seller only receives the order after the payment is confirmed.",
+    "أكمل الدفع": "Complete payment",
+    "انتهت مهلة دفع هذا الطلب، ورح ينلغي لحاله. بتقدر تطلب من جديد.": "The payment time for this order is over, and it will be cancelled automatically. You can order again."
 }

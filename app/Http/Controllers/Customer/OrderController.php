@@ -17,7 +17,11 @@ class OrderController extends Controller
     {
         $orders = $request->user()->orders()->latest()->paginate(10);
 
-        return view('customer.orders.index', ['orders' => $orders]);
+        // طلبات بطاقة/شام كاش لم تُدفع بعد: تظهر "بانتظار الدفع" بدل "قيد الانتظار"
+        $awaitingPayment = Order::whereIn('id', $orders->pluck('id'))->awaitingOnlinePayment()
+            ->where('status', 'pending')->pluck('id')->all();
+
+        return view('customer.orders.index', ['orders' => $orders, 'awaitingPayment' => $awaitingPayment]);
     }
 
     public function show(Request $request, Order $order, ReturnService $returns)

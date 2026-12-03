@@ -12,6 +12,7 @@ use App\Shipping\ParcelService;
 use App\Shipping\ShippingDebt;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class Order extends Model
@@ -109,6 +110,23 @@ class Order extends Model
     public function needsRefundBeforeCancel(): bool
     {
         return $this->payment_status === 'paid' && (int) $this->total > 0;
+    }
+
+    /**
+     * آخر وقت لدفع طلب البطاقة (ثم يُلغى تلقائياً)، أو null إن لم يكن طلب بطاقة ينتظر الدفع.
+     * يظهر للزبون في صفحة الطلب مع زر "أكمل الدفع".
+     */
+    public function cardPaymentDeadline(): ?Carbon
+    {
+        if ($this->status !== 'pending' || $this->payment_status === 'paid' || ! $this->isAwaitingOnlinePayment()) {
+            return null;
+        }
+
+        $firstMethod = $this->payments()->oldest('id')->value('method');
+
+        return $firstMethod === 'card'
+            ? $this->created_at->copy()->addMinutes(self::ONLINE_PAYMENT_TIMEOUT_MINUTES)
+            : null;
     }
 
     /** هل انتهى وقت بدء دفع جديد لطلب البطاقة؟ (لا يُمدَّد حجز المخزون بمحاولات متكررة) */
