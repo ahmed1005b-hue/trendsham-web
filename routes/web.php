@@ -57,6 +57,7 @@ use App\Http\Controllers\Customer\ReviewController;
 use App\Http\Controllers\Customer\SellerApplicationController;
 use App\Http\Controllers\Customer\ShamCashController;
 use App\Http\Controllers\Customer\StoreRatingController as CustomerStoreRatingController;
+use App\Http\Controllers\DeliveryPhotoController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\InvoiceController;
@@ -592,6 +593,9 @@ Route::get('gift-cards/return/{reference}', [GiftCardController::class, 'back'])
 // إيصال حوالة أرباح البائع (للمدير أو البائع صاحب الطلب)
 Route::get('withdrawals/{withdrawalRequest}/receipt', [AdminWithdrawalController::class, 'receipt'])
     ->middleware('auth')->name('withdrawals.receipt');
+
+// صورة إثبات التسليم: رابط موقّع مؤقت يُعطى لمن يرى الطلب فقط (DeliveryProof::photoUrl)
+Route::get('delivery-photos/{shipment}', DeliveryPhotoController::class)->middleware('signed')->name('shipments.delivery-photo');
 
 // البنك التجريبي (يعمل فقط خارج production — راجع SandboxGateway::enabled)
 Route::middleware('auth')->prefix('sandbox-bank')->name('payments.sandbox.')->group(function () {

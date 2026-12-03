@@ -226,6 +226,7 @@
                                     · <span class="text-danger">{{ __('رفض الزبون الاستلام') }}</span>
                                 @endif
                             </p>
+                            @include('shipments._delivery-proof', ['parcel' => $shipment])
                             @php
                                 $parcelShipped = (\App\Shipping\ParcelService::RANK[$shipment->status] ?? 0) >= 2;
                                 $parcelLocked = ! $shipment->isOpen() || $shipment->status === 'delivered';

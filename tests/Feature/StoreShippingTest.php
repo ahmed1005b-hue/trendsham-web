@@ -10,6 +10,7 @@ use App\Models\SellerProfile;
 use App\Models\StoreShippingRate;
 use App\Models\StoreShippingSetting;
 use App\Models\User;
+use App\Shipping\DeliveryProof;
 use App\Shipping\Governorates;
 use App\Shipping\SelfDelivery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -157,7 +158,7 @@ class StoreShippingTest extends TestCase
         $this->actingAs($a['seller'])->get(route('seller.orders.show', $order))->assertOk()
             ->assertSee('حصّل من الزبون عند التسليم')
             ->assertSee('5,100');
-        $this->actingAs($a['seller'])->post(route('seller.orders.updateStatus', $order), ['status' => 'delivered'])->assertRedirect();
+        $this->actingAs($a['seller'])->post(route('seller.orders.updateStatus', $order), $this->deliveredWithCode($order))->assertRedirect();
 
         // أرباح 9,000 + أجرة توصيل 500,000 − ما حصّله 510,000 = عمولة 1,000 ديناً عليه
         $store = $a['store']->fresh('wallet');
@@ -166,7 +167,7 @@ class StoreShippingTest extends TestCase
         $this->assertSame(-10.0, (float) SellerAccount::where('seller_id', $a['seller']->id)->value('balance'));
 
         // التسليم مرتين لا يكرر القيود
-        $this->actingAs($a['seller'])->post(route('seller.orders.updateStatus', $order), ['status' => 'delivered']);
+        $this->actingAs($a['seller'])->post(route('seller.orders.updateStatus', $order), $this->deliveredWithCode($order));
         $this->assertSame(-1000, (int) $store->wallet->fresh()->balance);
 
         $admin = User::factory()->create(['role' => 'admin']);
@@ -175,6 +176,12 @@ class StoreShippingTest extends TestCase
 
         $this->assertSame(0, (int) $store->wallet->fresh()->balance);
         $this->assertSame(0.0, (float) SellerAccount::where('seller_id', $a['seller']->id)->value('balance'));
+    }
+
+    /** البائع يوصّل بنفسه: "تم التسليم" مع رمز الاستلام اللي أعطاه الزبون. */
+    private function deliveredWithCode(Order $order): array
+    {
+        return ['status' => 'delivered', 'delivery_code' => app(DeliveryProof::class)->codeFor($order->shipments()->firstOrFail())];
     }
 
     public function test_a_prepaid_self_delivered_parcel_pays_the_seller_the_delivery_fee(): void
@@ -188,7 +195,7 @@ class StoreShippingTest extends TestCase
         $order->payments()->update(['status' => 'paid']);
         $order->update(['payment_status' => 'paid']);
 
-        $this->actingAs($a['seller'])->post(route('seller.orders.updateStatus', $order), ['status' => 'delivered'])->assertRedirect();
+        $this->actingAs($a['seller'])->post(route('seller.orders.updateStatus', $order), $this->deliveredWithCode($order))->assertRedirect();
 
         $this->assertSame(9000 + 500000, (int) $a['store']->fresh('wallet')->wallet->balance);
     }

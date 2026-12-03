@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\ImageUploadService;
 use App\Services\Pdf\PdfService;
 use App\Services\SellerOrderService;
 use App\Services\SellerParcelSearch;
@@ -76,10 +77,13 @@ class OrderController extends Controller
             'status' => ['required', 'string'],
             'tracking_number' => ['nullable', 'string', 'max:255'],
             'reason' => ['nullable', 'string', 'max:500'],
-        ]);
+            'delivery_code' => ['nullable', 'string', 'max:10'],
+            'delivery_photo' => ImageUploadService::validationRules(required: false),
+        ], ImageUploadService::validationMessages('delivery_photo'));
 
         try {
-            app(SellerOrderService::class)->updateStatus($request->user()->sellerProfile, $order, $validated['status'], $validated['tracking_number'] ?? null, $validated['reason'] ?? null);
+            app(SellerOrderService::class)->updateStatus($request->user()->sellerProfile, $order, $validated['status'], $validated['tracking_number'] ?? null, $validated['reason'] ?? null,
+                $validated['delivery_code'] ?? null, $request->file('delivery_photo'));
         } catch (\DomainException $e) {
             return back()->with('error', $e->getMessage());
         }

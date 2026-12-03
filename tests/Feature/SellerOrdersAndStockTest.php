@@ -11,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\SellerProfile;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
+use App\Shipping\DeliveryProof;
 use App\Shipping\ParcelService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -99,7 +100,8 @@ class SellerOrdersAndStockTest extends TestCase
         $order = $this->order(User::factory()->create(), [[$this->product($vendor), 1, null]], 'shipped');
         $order->shipments()->update(['delivery_mode' => 'self']); // المتجر يوصل طرده بنفسه
 
-        $this->actingAs($user)->post(route('seller.orders.updateStatus', $order), ['status' => 'delivered']);
+        $code = app(DeliveryProof::class)->codeFor(app(ParcelService::class)->ensureFor($order)->first());
+        $this->actingAs($user)->post(route('seller.orders.updateStatus', $order), ['status' => 'delivered', 'delivery_code' => $code]);
 
         $this->assertSame('delivered', $order->fresh()->status);
         $this->assertSame(9000, $vendor->wallet()->first()?->balance, 'أرباح الطلب المسلَّم (بعد عمولة 10%) تدخل المحفظة');

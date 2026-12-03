@@ -7,9 +7,11 @@ use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Shipment;
+use App\Services\ImageUploadService;
 use App\Services\Pdf\PdfService;
 use App\Services\SellerOrderService;
 use App\Services\SellerParcelSearch;
+use App\Shipping\DeliveryProof;
 use App\Shipping\ParcelLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -109,6 +111,8 @@ class OrderController extends Controller
             'next_status_labels' => collect($this->orders->nextStatuses($order, $vendor))
                 ->mapWithKeys(fn (string $s) => [$s => __(Shipment::labelFor($s, $parcel->delivery_mode))]),
             'can_record_refusal' => $this->orders->canRecordRefusal($parcel),
+            // كيف ثبت التسليم (رمز الزبون / صورة الطرد / فريق المنصة)
+            'delivery_proof' => app(DeliveryProof::class)->summary($parcel),
             'expected_label' => $parcel->expectedLabel(),
             'can_print_label' => ! in_array($parcel->status, Shipment::CLOSED, true),
             // طرد شركة الشحن بعد شحنه: التسليم يسجّله فريق المنصة
@@ -138,10 +142,13 @@ class OrderController extends Controller
             'status' => ['required', 'string'],
             'tracking_number' => ['nullable', 'string', 'max:255'],
             'reason' => ['nullable', 'string', 'max:500'],
-        ]);
+            'delivery_code' => ['nullable', 'string', 'max:10'],
+            'delivery_photo' => ImageUploadService::validationRules(required: false),
+        ], ImageUploadService::validationMessages('delivery_photo'));
 
         try {
-            $this->orders->updateStatus($vendor, $order, $validated['status'], $validated['tracking_number'] ?? null, $validated['reason'] ?? null);
+            $this->orders->updateStatus($vendor, $order, $validated['status'], $validated['tracking_number'] ?? null, $validated['reason'] ?? null,
+                $validated['delivery_code'] ?? null, $request->file('delivery_photo'));
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

@@ -227,6 +227,15 @@
                                         @endif
                                     </p>
                                 @endif
+                                @if (app(\App\Shipping\DeliveryProof::class)->showsCode($shipment))
+                                    <div class="alert alert-info py-2 px-3 small mb-2" data-delivery-code>
+                                        <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                                        {{ __('رمز الاستلام:') }}
+                                        <strong class="fs-5 mx-1" dir="ltr" translate="no">{{ app(\App\Shipping\DeliveryProof::class)->codeFor($shipment) }}</strong>
+                                        <span class="d-block">{{ __('اعطِه لمن يسلّمك الطرد، وبس لما تستلمه بإيدك.') }}</span>
+                                    </div>
+                                @endif
+                                @include('shipments._delivery-proof', ['parcel' => $shipment])
                                 @if ($shipment->cod_amount > 0 && $shipment->isOpen() && $shipment->status !== 'delivered' && $order->payment_status !== 'paid')
                                     <p class="small mb-1">{{ __('تدفع عند استلام هذا الطرد: :amount', ['amount' => number_format($shipment->cod_amount / 100).' ل.س']) }}</p>
                                 @endif

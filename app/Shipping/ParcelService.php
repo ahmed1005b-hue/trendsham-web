@@ -209,6 +209,10 @@ class ParcelService
         if ($to === 'delivered' && ! $parcel->delivered_at) {
             $parcel->delivered_at = now();
         }
+        // تسليم بلا رمز أو صورة (شركة الشحن عبر فريق المنصة): يُعرف من سجّله
+        if ($to === 'delivered' && ! $parcel->delivery_proof) {
+            $parcel->forceFill(['delivery_proof' => DeliveryProof::STAFF, 'delivered_by' => auth()->id()]);
+        }
         if ($to === 'cancelled') {
             $parcel->cancelled_at = now();
         }

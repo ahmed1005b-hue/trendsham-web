@@ -31,6 +31,9 @@ class Shipment extends Model
     /** «تم الشحن» لطرد يستلمه الزبون من محل المتجر */
     public const PICKUP_READY = 'جاهز للاستلام من المحل';
 
+    /** رمز الاستلام للزبون وحده (ShipmentResource / صفحة طلبه)، لا يُسلسل مع الطرد. */
+    protected $hidden = ['delivery_code'];
+
     protected $fillable = [
         'order_id',
         'seller_profile_id',

@@ -12,6 +12,7 @@ use App\Models\SellerProfile;
 use App\Models\Shipment;
 use App\Models\User;
 use App\Services\SellerOrderService;
+use App\Shipping\DeliveryProof;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -104,7 +105,8 @@ class SellerParcelToolsTest extends TestCase
     {
         $order = $this->order([[$this->roses, 'shipped', 10000, 'self']]);
 
-        $this->actingAs($this->roseUser)->post(route('seller.orders.updateStatus', $order), ['status' => 'delivered'])
+        $code = app(DeliveryProof::class)->codeFor($this->parcelOf($order, $this->roses));
+        $this->actingAs($this->roseUser)->post(route('seller.orders.updateStatus', $order), ['status' => 'delivered', 'delivery_code' => $code])
             ->assertSessionHas('success');
 
         $this->assertSame('delivered', $this->parcelOf($order, $this->roses)->status);

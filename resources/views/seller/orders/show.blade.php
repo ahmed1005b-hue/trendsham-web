@@ -126,7 +126,7 @@
             <div class="ts-order-header-card">
                 <h6 class="text-muted small mb-2">{{ __('حالة طردك') }}</h6>
                 @if ($nextStatuses)
-                    <form action="{{ route('seller.orders.updateStatus', $order) }}" method="POST"
+                    <form action="{{ route('seller.orders.updateStatus', $order) }}" method="POST" enctype="multipart/form-data"
                           data-confirm-when="status=cancelled" data-confirm="{{ __('إلغاء طردك نهائي ولا يمكن التراجع عنه، وسيُبلَّغ العميل. متأكد؟') }}">
                         @csrf
                         <div class="d-flex gap-2 mb-2">
@@ -139,11 +139,33 @@
                         </div>
                         <input type="text" name="tracking_number" class="form-control form-control-sm" maxlength="255" dir="ltr"
                                value="{{ old('tracking_number', $parcel->tracking_number) }}" placeholder="{{ __('رقم التتبع من شركة الشحن (عند الشحن)') }}">
+                        @if (in_array('delivered', $nextStatuses, true))
+                            {{-- إثبات التسليم: رمز الزبون أو صورة الطرد (واحد منهما يكفي) --}}
+                            <div class="border rounded p-2 mt-2 small d-none" data-delivery-proof-fields>
+                                <div class="fw-bold mb-1"><i class="bi bi-shield-check" aria-hidden="true"></i> {{ __('إثبات التسليم') }}</div>
+                                <label class="form-label small mb-1" for="delivery_code">{{ __('رمز الاستلام من الزبون') }}</label>
+                                <input type="text" name="delivery_code" id="delivery_code" class="form-control form-control-sm mb-2" inputmode="numeric" maxlength="4" dir="ltr" autocomplete="off" placeholder="1234">
+                                <label class="form-label small mb-1" for="delivery_photo">{{ __('أو صوّر الطرد عند التسليم') }}</label>
+                                <input type="file" name="delivery_photo" id="delivery_photo" class="form-control form-control-sm" accept="image/*" capture="environment">
+                                @error('delivery_photo') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                            </div>
+                        @endif
                         @if (in_array('cancelled', $nextStatuses, true))
                             <textarea name="reason" class="form-control form-control-sm mt-2 d-none" rows="2" maxlength="500" data-cancel-reason
                                       placeholder="{{ __('سبب الإلغاء (يصل للزبون)') }}">{{ old('reason') }}</textarea>
                         @endif
                     </form>
+                    @if (in_array('delivered', $nextStatuses, true))
+                        <script>
+                            (() => {
+                                const box = document.querySelector('[data-delivery-proof-fields]');
+                                const select = box.closest('form').querySelector('select[name=status]');
+                                const sync = () => box.classList.toggle('d-none', select.value !== 'delivered');
+                                select.addEventListener('change', sync);
+                                sync();
+                            })();
+                        </script>
+                    @endif
                     @if (in_array('cancelled', $nextStatuses, true))
                         <script>
                             (() => {
@@ -162,6 +184,7 @@
                 @else
                     <p class="small text-muted mb-0">{{ __('لا توجد خطوة تالية لطردك.') }}</p>
                 @endif
+                @include('shipments._delivery-proof', ['parcel' => $parcel])
                 @if ($canRecordRefusal)
                     <form action="{{ route('seller.orders.refused', $order) }}" method="POST" class="mt-2"
                           data-confirm="{{ $parcel->delivery_mode === 'pickup' ? __('الزبون لم يحضر لاستلام طردك؟ سيُلغى الطرد وتعود كمياته للمخزون، ويُمنع الزبون من الدفع عند الاستلام شهراً.') : __('الزبون رفض استلام طردك؟ سيُلغى الطرد وتعود كمياته للمخزون، وتُضاف أجرة التوصيل لمحفظتك ديناً على الزبون.') }}">

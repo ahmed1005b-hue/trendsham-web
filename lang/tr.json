@@ -4058,5 +4058,18 @@
     "ادفع خلال :minutes دقيقة، وإلا بينلغي الطلب لحاله.": ":minutes dakika içinde ödeyin, aksi halde sipariş otomatik olarak iptal edilir.",
     "الطلب ما بيوصل للبائع إلا بعد ما يتأكد الدفع.": "Sipariş, ödeme onaylandıktan sonra satıcıya ulaşır.",
     "أكمل الدفع": "Ödemeyi tamamla",
-    "انتهت مهلة دفع هذا الطلب، ورح ينلغي لحاله. بتقدر تطلب من جديد.": "Bu siparişin ödeme süresi doldu ve otomatik olarak iptal edilecek. Yeniden sipariş verebilirsiniz."
+    "انتهت مهلة دفع هذا الطلب، ورح ينلغي لحاله. بتقدر تطلب من جديد.": "Bu siparişin ödeme süresi doldu ve otomatik olarak iptal edilecek. Yeniden sipariş verebilirsiniz.",
+    "أعطى الزبون رمز الاستلام": "Müşteri teslim kodunu verdi",
+    "صورة الطرد عند التسليم": "Teslimatta paketin fotoğrafı",
+    "سجّله فريق المنصة": "Platform ekibi kaydetti",
+    "جرّبت الرمز كثير. صوّر الطرد عند التسليم بدلاً من الرمز.": "Çok fazla kod denemesi. Bunun yerine teslimatta paketin fotoğrafını çekin.",
+    "رمز الاستلام غير صحيح. اطلبه من الزبون من جديد، أو صوّر الطرد.": "Teslim kodu yanlış. Müşteriden tekrar isteyin veya paketin fotoğrafını çekin.",
+    "الصورة غير صالحة. صوّر الطرد من جديد.": "Fotoğraf geçersiz. Paketin fotoğrafını yeniden çekin.",
+    "لإثبات التسليم: اكتب رمز الاستلام اللي مع الزبون، أو صوّر الطرد عند التسليم.": "Teslimatı kanıtlamak için: müşterinin teslim kodunu yazın veya teslimatta paketin fotoğrafını çekin.",
+    "إثبات التسليم:": "Teslimat kanıtı:",
+    "رمز الاستلام:": "Teslim kodu:",
+    "اعطِه لمن يسلّمك الطرد، وبس لما تستلمه بإيدك.": "Paketi size teslim eden kişiye, yalnızca paket elinize geçtiğinde verin.",
+    "إثبات التسليم": "Teslimat kanıtı",
+    "رمز الاستلام من الزبون": "Müşterinin teslim kodu",
+    "أو صوّر الطرد عند التسليم": "Veya teslimatta paketin fotoğrafını çekin"
 }

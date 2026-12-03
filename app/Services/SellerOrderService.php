@@ -5,9 +5,11 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\SellerProfile;
 use App\Models\Shipment;
+use App\Shipping\DeliveryProof;
 use App\Shipping\ParcelService;
 use App\Shipping\ShippingDebt;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 
 /**
@@ -78,7 +80,7 @@ class SellerOrderService
      *
      * @throws \DomainException برسالة عربية تُعرض للبائع
      */
-    public function updateStatus(SellerProfile $vendor, Order $order, string $to, ?string $trackingNumber = null, ?string $reason = null): Order
+    public function updateStatus(SellerProfile $vendor, Order $order, string $to, ?string $trackingNumber = null, ?string $reason = null, ?string $deliveryCode = null, ?UploadedFile $deliveryPhoto = null): Order
     {
         abort_unless($this->owns($vendor, $order), 403);
 
@@ -95,8 +97,28 @@ class SellerOrderService
             $parcel->update(['tracking_number' => trim($trackingNumber)]);
         }
 
+        // إثبات التسليم (رمز الزبون أو صورة الطرد) قبل أي تغيير
+        $proof = [];
+        if ($to === 'delivered' && $parcel->isSellerDelivered() && $this->transitionAllowed($parcel, $to)) {
+            $proof = app(DeliveryProof::class)->collect($parcel, $vendor->user, $deliveryCode, $deliveryPhoto);
+        }
+
+        try {
+            $this->changeParcel($parcel, $to, $reason, $proof);
+        } catch (\Throwable $e) {
+            app(DeliveryProof::class)->discard($proof);
+
+            throw $e;
+        }
+
+        return $order->refresh();
+    }
+
+    /** @param  array<string, mixed>  $proof */
+    private function changeParcel(Shipment $parcel, string $to, string $reason, array $proof): void
+    {
         // الانتقال يُفحص على الحالة المقفولة: إن غيّرتها الإدارة لحظتها (مثلاً شحنت الطرد) يُرفض إلغاء البائع
-        app(ParcelService::class)->change($parcel, $to, function (Shipment $locked, Order $lockedOrder) use ($to) {
+        app(ParcelService::class)->change($parcel, $to, function (Shipment $locked, Order $lockedOrder) use ($to, $proof) {
             $from = $locked->status;
             if ($to === 'delivered' && ! $locked->isSellerDelivered() && isset(self::RANK[$from])) {
                 throw new \DomainException(__(self::PLATFORM_DELIVERS));
@@ -109,9 +131,10 @@ class SellerOrderService
                 && $lockedOrder->shipments()->open()->whereKeyNot($locked->id)->doesntExist()) {
                 throw new \DomainException(__('هذا الطلب مدفوع، فإلغاؤه كاملاً يكون عن طريق فريق الدعم حتى يُرد المبلغ للزبون. تواصل مع الدعم.'));
             }
+            if ($to === 'delivered' && $proof !== []) {
+                $locked->forceFill($proof);
+            }
         }, $to === 'cancelled' ? __('السبب: :reason', ['reason' => $reason]) : null);
-
-        return $order->refresh();
     }
 
     /** هل يسجّل البائع على طرده «رفض الزبون الاستلام» أو «لم يحضر»؟ لطرد يوصله هو وخرج للزبون. */

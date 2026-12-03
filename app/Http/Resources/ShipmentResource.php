@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Http\Controllers\Admin\ShipmentController;
 use App\Services\StoreRatingService;
+use App\Shipping\DeliveryProof;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -26,6 +27,10 @@ class ShipmentResource extends JsonResource
         }
 
         $window = $this->expectedWindow();
+        $proof = app(DeliveryProof::class);
+        $user = $request->user();
+        $isOwner = $user && $this->relationLoaded('order') && $this->order && $this->order->user_id === $user->id;
+        $canSeeProof = $isOwner || $this->staffView || ($user && $user->sellerProfile?->id === $this->seller_profile_id);
         // تقييم المتجر لصاحب الطلب بعد التسليم: مرة واحدة لكل متجر في الطلب (StoreRatingService)
         $isOwnerOfDelivered = $request->user() && $this->relationLoaded('order') && $this->order
             && $this->order->user_id === $request->user()->id && $this->order->status === 'delivered';
@@ -59,6 +64,10 @@ class ShipmentResource extends JsonResource
             'tracking_url' => $this->relationLoaded('shippingCompany') ? $this->trackingUrl() : null,
             'shipped_at' => $this->shipped_at,
             'delivered_at' => $this->delivered_at,
+            // رمز الاستلام: لصاحب الطلب وحده، يعطيه لمن يسلّمه الطرد
+            'delivery_code' => $isOwner && $proof->showsCode($this->resource) ? $proof->codeFor($this->resource) : null,
+            // كيف ثبت التسليم (رمز / صورة / فريق المنصة)، للزبون وبائع الطرد والإدارة
+            'delivery_proof' => $canSeeProof ? $proof->summary($this->resource) : null,
             'can_rate_store' => $isOwnerOfDelivered && $storeRating === null,
             'store_rating' => $storeRating,
             // نفس قواعد ShipmentController::assertParcelAllowed (الطرد المُسلَّم والمغلق بلا حالات)
