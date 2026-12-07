@@ -238,6 +238,10 @@
         .ts-filter-bar__reset:hover { color: var(--ts-emerald); text-decoration: underline; }
         .ts-filter-bar--search { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
         .ts-product-grid { align-items: stretch; }
+        .ts-image-search { display: flex; gap: 1rem; align-items: center; padding: 1rem; border: 1px dashed #D9CEB8; border-radius: 14px; background: rgba(255,255,255,.55); margin-bottom: 1rem; }
+        .ts-image-search__preview { width: 120px; height: 120px; object-fit: cover; border-radius: 12px; flex-shrink: 0; }
+        .ts-image-search__note { margin: .5rem 0 0; font-size: .8rem; color: var(--ts-muted); }
+        html.dark .ts-image-search { background: transparent; border-color: rgba(255,255,255,.15); }
         .ts-browse-empty { display: grid; justify-items: center; min-height: 260px; align-content: center; padding: 2rem; border: 1px dashed #D9CEB8; background: rgba(255,255,255,.55); text-align: center; }
         .ts-browse-empty__icon { display: grid; width: 54px; aspect-ratio: 1; place-items: center; margin-bottom: .8rem; border: 1px solid #E8DECA; border-radius: 50%; background: #fff; color: var(--ts-gold); font-size: 1.3rem; }
         .ts-browse-empty h2 { margin: 0 0 .4rem; color: var(--ts-emerald-dark); font-size: 1.25rem; }

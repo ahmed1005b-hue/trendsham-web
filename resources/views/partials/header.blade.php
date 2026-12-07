@@ -13,6 +13,9 @@
             <i class="bi bi-search ts-masthead__search-icon" aria-hidden="true"></i>
             <input type="search" name="q" class="form-control" value="{{ request('q') }}"
                    placeholder="ابحث عن منتج..." aria-label="ابحث عن منتج">
+            @if (app(\App\Services\ImageSearch\ImageSearch::class)->enabled())
+                <a href="{{ route('search.image') }}" class="ts-masthead__camera" title="ابحث بالصورة" aria-label="ابحث بالصورة" data-image-search-link><i class="bi bi-camera" aria-hidden="true"></i></a>
+            @endif
             <button class="btn" aria-label="بحث"><i class="bi bi-search" aria-hidden="true"></i><span class="d-none d-md-inline">بحث</span></button>
         </form>
 

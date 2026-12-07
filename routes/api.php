@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\GiftCardController;
 use App\Http\Controllers\Api\HomeProductController;
 use App\Http\Controllers\Api\HomeShowcaseController;
+use App\Http\Controllers\Api\ImageSearchController;
 use App\Http\Controllers\Api\InvitationController;
 use App\Http\Controllers\Api\LoyaltyController;
 use App\Http\Controllers\Api\NotificationController;
@@ -128,6 +129,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/search', [SearchController::class, 'index']);
     Route::get('/search/suggestions', [SearchController::class, 'suggestions']);
     Route::get('/search/trending', [SearchController::class, 'trending']);
+    Route::post('/search/image', ImageSearchController::class)->middleware('throttle:20,1');
     Route::get('/stories', [StoriesController::class, 'index']);
 
     // ===== الشاشة الرئيسية - مساحات العرض المؤجرة (Showcases) =====

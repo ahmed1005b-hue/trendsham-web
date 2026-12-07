@@ -51,6 +51,8 @@ Schedule::command('notifications:send-broadcasts')->everyMinute()->withoutOverla
 Schedule::command('returns:daily')->dailyAt('02:45');
 // طلبات البطاقة غير المدفوعة بعد المهلة تُلغى فتعود كمياتها للمخزون
 Schedule::command('orders:cancel-unpaid')->everyFiveMinutes()->withoutOverlapping();
+// البحث بالصورة: بصمات صور المنتجات الجديدة أو المعدّلة
+Schedule::command('products:index-images')->everyFiveMinutes()->withoutOverlapping();
 // تذكير السلة المتروكة: كل ساعة نهاراً فقط (لا إزعاج ليلاً)
 Schedule::command('cart:remind-abandoned')->hourly()->between('10:00', '21:00')->withoutOverlapping();
 

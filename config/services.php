@@ -18,6 +18,16 @@ return [
         'model' => env('PHOTO_STUDIO_MODEL'),
         'timeout' => (int) env('PHOTO_STUDIO_TIMEOUT', 120),
     ],
+    // البحث بالصورة: بصمات CLIP على السيرفر نفسه (انظر .env.example). فارغ = الميزة مخفية.
+    'image_search' => [
+        'python' => env('IMAGE_SEARCH_PYTHON', env('PHOTO_STUDIO_PYTHON')),
+        'model' => env('IMAGE_SEARCH_MODEL'),
+        'timeout' => (int) env('IMAGE_SEARCH_TIMEOUT', 300),
+        // المساعد الدائم الذي يُبقي النموذج محمّلاً (127.0.0.1 فقط). 0 = بدونه
+        'worker_port' => (int) env('IMAGE_SEARCH_PORT', 8765),
+        // أقل تشابه (0 إلى 1) ليظهر المنتج في النتائج
+        'min_similarity' => (float) env('IMAGE_SEARCH_MIN_SIMILARITY', 0.7),
+    ],
     'twilio' => [
         'sid' => env('TWILIO_SID'),
         'token' => env('TWILIO_TOKEN'),

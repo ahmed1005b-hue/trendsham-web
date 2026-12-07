@@ -15,6 +15,8 @@
 .ts-masthead .ts-masthead__search button { display: inline-flex; align-items: center; gap: .4rem; margin: 4px; padding: 0 1.1rem; border: 0; border-radius: 9px; background: var(--ts-emerald); color: #fff; font-weight: 700; }
 .ts-masthead .ts-masthead__search button:hover { background: var(--ts-emerald-dark); color: #fff; }
 .ts-masthead .ts-masthead__search button:focus-visible { outline: 2px solid var(--ts-gold); outline-offset: 2px; }
+.ts-masthead__camera { display: inline-flex; align-items: center; justify-content: center; width: 40px; color: var(--ts-muted); font-size: 1.2rem; text-decoration: none; border-radius: 9px; }
+.ts-masthead__camera:hover, .ts-masthead__camera:focus-visible { color: var(--ts-emerald); }
 
 .ts-masthead__actions { grid-area: actions; display: flex; align-items: center; gap: .15rem; }
 .ts-header-icon { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 52px; padding: .35rem .4rem; border: 0; border-radius: 10px; background: transparent; color: var(--ts-ink); font-size: 1.25rem; line-height: 1; text-decoration: none; cursor: pointer; transition: background .15s ease, color .15s ease; }

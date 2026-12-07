@@ -42,6 +42,8 @@ use App\Policies\UserAddressPolicy;
 use App\Policies\WithdrawalRequestPolicy;
 use App\Referrals\ReferralCookie;
 use App\Returns\Models\ReturnRequest;
+use App\Services\ImageSearch\ImageEmbedder;
+use App\Services\ImageSearch\LocalImageEmbedder;
 use App\Services\PhotoStudio\BackgroundRemover;
 use App\Services\PhotoStudio\LocalBackgroundRemover;
 use App\Showcases\ShowcaseWallet;
@@ -70,6 +72,12 @@ class AppServiceProvider extends ServiceProvider
             config('services.photo_studio.python'),
             config('services.photo_studio.model'),
             (int) config('services.photo_studio.timeout'),
+        ));
+        $this->app->bind(ImageEmbedder::class, fn () => new LocalImageEmbedder(
+            config('services.image_search.python'),
+            config('services.image_search.model'),
+            (int) config('services.image_search.timeout'),
+            (int) config('services.image_search.worker_port'),
         ));
     }
 

@@ -59,6 +59,7 @@ use App\Http\Controllers\Customer\ShamCashController;
 use App\Http\Controllers\Customer\StoreRatingController as CustomerStoreRatingController;
 use App\Http\Controllers\DeliveryPhotoController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ImageSearchController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LegalController;
@@ -116,6 +117,9 @@ Route::post('/preferences/language', function (Request $request) {
 
 // البحث
 Route::get('/search', [SearchController::class, 'index'])->name('search');
+// البحث بالصورة: صورة الزبون تُقارن ببصمات صور المنتجات ولا تُحفظ
+Route::get('/search/image', [ImageSearchController::class, 'show'])->name('search.image');
+Route::post('/search/image', [ImageSearchController::class, 'search'])->middleware('throttle:20,1')->name('search.image.results');
 
 // الصفحات القانونية
 Route::get('/terms', [LegalController::class, 'terms'])->name('legal.terms');
