@@ -95,6 +95,9 @@ use App\Http\Controllers\ChatAssistantController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\ReverseGeocodeController;
 use App\Http\Controllers\Seller\AssistantController;
+use App\Http\Controllers\Staff\GuideController;
+use App\Http\Controllers\Staff\ReplyController;
+use App\Http\Controllers\Staff\WorkController;
 use App\Services\UsdPricing;
 use Illuminate\Support\Facades\Route;
 
@@ -407,6 +410,24 @@ Route::prefix('v1')->group(function () {
             Route::post('/returns/{returnRequest}/approve', [AdminReturnController::class, 'approve'])->whereNumber('returnRequest');
             Route::post('/returns/{returnRequest}/reject', [AdminReturnController::class, 'reject'])->whereNumber('returnRequest');
             Route::post('/returns/{returnRequest}/received', [AdminReturnController::class, 'received'])->whereNumber('returnRequest');
+        });
+    });
+
+    // ===== أدوات فريق المنصة (المدير والموظف) =====
+    Route::middleware(['auth:sanctum', 'role:admin,employee', 'admin.2fa'])->prefix('staff')->group(function () {
+        Route::get('/work', [WorkController::class, 'index']);
+        Route::post('/work/claim', [WorkController::class, 'claim'])->middleware('throttle:60,1');
+        Route::post('/work/release', [WorkController::class, 'release'])->middleware('throttle:60,1');
+        Route::post('/shift-notes', [WorkController::class, 'storeNote'])->middleware('throttle:20,1');
+        Route::get('/search', App\Http\Controllers\Staff\SearchController::class)->middleware('throttle:60,1');
+        Route::get('/replies', [ReplyController::class, 'index']);
+        Route::post('/replies', [ReplyController::class, 'store'])->middleware('throttle:30,1');
+        Route::delete('/replies/{reply}', [ReplyController::class, 'destroy']);
+        Route::get('/guide', [GuideController::class, 'index']);
+        Route::middleware('role:admin')->group(function () {
+            Route::post('/guide', [GuideController::class, 'store']);
+            Route::put('/guide/{guide}', [GuideController::class, 'update']);
+            Route::delete('/guide/{guide}', [GuideController::class, 'destroy']);
         });
     });
 

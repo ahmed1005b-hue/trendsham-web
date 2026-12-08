@@ -32,11 +32,19 @@
         </div>
     </div>
 
+    @include('staff._handover-alert')
+
     @php
         $adminGroups = [
             ['title' => __('نظرة عامة'), 'icon' => 'bi-speedometer2', 'items' => [
                 ['route' => 'admin.analytics', 'icon' => 'bi-graph-up-arrow', 'label' => __('التحليلات'), 'primary' => true],
                 ['route' => 'admin.reports.index', 'icon' => 'bi-file-earmark-bar-graph', 'label' => __('كشف الحساب')],
+            ]],
+            ['title' => __('أدوات الفريق'), 'icon' => 'bi-people', 'items' => [
+                ['route' => 'staff.work', 'icon' => 'bi-list-check', 'label' => __('شغلي اليوم'), 'primary' => true],
+                ['route' => 'staff.search', 'icon' => 'bi-search', 'label' => __('بحث سريع')],
+                ['route' => 'staff.replies.index', 'icon' => 'bi-chat-quote', 'label' => __('ردود جاهزة')],
+                ['route' => 'staff.guide', 'icon' => 'bi-journal-bookmark', 'label' => __('دليل الموظف')],
             ]],
             ['title' => __('المبيعات والطلبات'), 'icon' => 'bi-bag', 'items' => [
                 ['route' => 'admin.orders.index', 'icon' => 'bi-receipt', 'label' => __('الطلبات')],

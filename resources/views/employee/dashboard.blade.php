@@ -15,7 +15,16 @@
 </nav>
 <div class="container mb-5">
     <h1 class="h4 mb-1">{{ __('مرحبًا، :name', ['name' => auth()->user()->name]) }}</h1>
-    <p class="text-muted mb-4">{{ __('شغل اليوم: ما ينتظر تصرّفك الآن.') }}</p>
+    <p class="text-muted mb-3">{{ __('شغل اليوم: ما ينتظر تصرّفك الآن.') }}</p>
+
+    @include('staff._handover-alert')
+
+    <div class="d-flex flex-wrap gap-2 mb-4" data-staff-tools>
+        <a href="{{ route('staff.work') }}" class="btn btn-primary btn-sm"><i class="bi bi-list-check me-1" aria-hidden="true"></i>{{ __('شغلي اليوم') }}</a>
+        <a href="{{ route('staff.search') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-search me-1" aria-hidden="true"></i>{{ __('بحث سريع') }}</a>
+        <a href="{{ route('staff.replies.index') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-chat-quote me-1" aria-hidden="true"></i>{{ __('ردود جاهزة') }}</a>
+        <a href="{{ route('staff.guide') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-journal-bookmark me-1" aria-hidden="true"></i>{{ __('دليل الموظف') }}</a>
+    </div>
 
     @php
         $tiles = [

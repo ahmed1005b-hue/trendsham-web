@@ -161,9 +161,10 @@
     <div class="row">
         <div class="col-12">
             <div class="ts-reply-form">
+                @include('staff._reply-picker', ['target' => 'support-reply', 'name' => app(\App\Services\StaffReplyBook::class)->nameForSupport($conversation)])
                 <form action="{{ route($area.'.support.message', $conversation) }}" method="POST" class="d-flex gap-2">
                     @csrf
-                    <input type="text" name="body" class="form-control" placeholder="اكتب ردك للبائع..." required>
+                    <input type="text" name="body" id="support-reply" class="form-control" placeholder="اكتب ردك للبائع..." required>
                     <button class="btn btn-primary px-4">إرسال الرد</button>
                 </form>
             </div>

@@ -48,9 +48,10 @@
     </div>
 
     @if ($conversation->status === 'escalated')
+        @include('staff._reply-picker', ['target' => 'chat-reply', 'name' => app(\App\Services\StaffReplyBook::class)->nameForChat($conversation)])
         <form action="{{ route($area.'.assistant-chats.reply', $conversation) }}" method="POST" class="d-flex gap-2">
             @csrf
-            <input name="message" class="form-control @error('message') is-invalid @enderror" placeholder="اكتب ردك للعميل..." maxlength="2000" autocomplete="off">
+            <input name="message" id="chat-reply" class="form-control @error('message') is-invalid @enderror" placeholder="اكتب ردك للعميل..." maxlength="2000" autocomplete="off">
             <button class="btn btn-primary text-nowrap">إرسال</button>
         </form>
         @error('message')<div class="text-danger small mt-1">{{ $message }}</div>@enderror

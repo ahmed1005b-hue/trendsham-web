@@ -7,6 +7,8 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\SellerProfile;
+use App\Models\ShiftNote;
+use App\Models\StaffReply;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\FindsUntranslatedArabic;
@@ -57,6 +59,15 @@ class WebAdminPagesTranslatedTest extends TestCase
         $pages['accounting.seller'] = route('admin.accounting.seller', $seller);
         $pages['loyalty.show'] = route('admin.loyalty.show', $customer);
         $pages['orders.show'] = route('admin.orders.show', $order);
+
+        // أدوات الفريق: شغلي اليوم (مع ملاحظة تسليم)، البحث، الردود الجاهزة، الدليل
+        ShiftNote::create(['user_id' => $customer->id, 'done' => 'Packed two orders', 'pending' => 'Call Nova Store']);
+        StaffReply::create(['title' => 'Delivery time', 'body' => 'Hello {name}, delivery takes two days.']);
+        $pages['staff.work'] = route('staff.work');
+        $pages['staff.search'] = route('staff.search', ['q' => 'Blue']);
+        $pages['staff.search.empty'] = route('staff.search');
+        $pages['staff.replies'] = route('staff.replies.index');
+        $pages['staff.guide'] = route('staff.guide');
 
         $this->actingAs($admin);
         $problems = [];

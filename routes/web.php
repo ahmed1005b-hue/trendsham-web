@@ -91,6 +91,9 @@ use App\Http\Controllers\Seller\ThankYouCardController;
 use App\Http\Controllers\Seller\WalletController as SellerWalletController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SizeProfileController;
+use App\Http\Controllers\Staff\GuideController;
+use App\Http\Controllers\Staff\ReplyController;
+use App\Http\Controllers\Staff\WorkController;
 use App\Http\Controllers\StoreFollowController;
 use App\Http\Controllers\VerifyController;
 use App\Services\EmployeeWorkload;
@@ -432,6 +435,24 @@ Route::middleware(['auth', 'role:employee'])->prefix('employee')->name('employee
         Route::post('/returns/{returnRequest}/approve', [AdminReturnController::class, 'approve'])->name('returns.approve')->whereNumber('returnRequest');
         Route::post('/returns/{returnRequest}/reject', [AdminReturnController::class, 'reject'])->name('returns.reject')->whereNumber('returnRequest');
         Route::post('/returns/{returnRequest}/received', [AdminReturnController::class, 'received'])->name('returns.received')->whereNumber('returnRequest');
+    });
+});
+
+// أدوات فريق المنصة (المدير والموظف): شغلي اليوم، تسليم الوردية، البحث السريع، الردود الجاهزة، دليل الموظف
+Route::middleware(['auth', 'role:admin,employee', 'admin.2fa'])->prefix('staff')->name('staff.')->group(function () {
+    Route::get('/work', [WorkController::class, 'index'])->name('work');
+    Route::post('/work/claim', [WorkController::class, 'claim'])->middleware('throttle:60,1')->name('work.claim');
+    Route::post('/work/release', [WorkController::class, 'release'])->middleware('throttle:60,1')->name('work.release');
+    Route::post('/shift-notes', [WorkController::class, 'storeNote'])->middleware('throttle:20,1')->name('shift-notes.store');
+    Route::get('/search', App\Http\Controllers\Staff\SearchController::class)->middleware('throttle:60,1')->name('search');
+    Route::get('/replies', [ReplyController::class, 'index'])->name('replies.index');
+    Route::post('/replies', [ReplyController::class, 'store'])->middleware('throttle:30,1')->name('replies.store');
+    Route::delete('/replies/{reply}', [ReplyController::class, 'destroy'])->name('replies.destroy');
+    Route::get('/guide', [GuideController::class, 'index'])->name('guide');
+    Route::middleware('role:admin')->group(function () {
+        Route::post('/guide', [GuideController::class, 'store'])->name('guide.store');
+        Route::put('/guide/{guide}', [GuideController::class, 'update'])->name('guide.update');
+        Route::delete('/guide/{guide}', [GuideController::class, 'destroy'])->name('guide.destroy');
     });
 });
 
