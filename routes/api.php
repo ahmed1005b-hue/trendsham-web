@@ -66,6 +66,7 @@ use App\Http\Controllers\Api\Seller\CouponController as SellerCouponApiControlle
 use App\Http\Controllers\Api\Seller\DailyDealController as SellerDailyDealController;
 use App\Http\Controllers\Api\Seller\DashboardController as SellerDashboardController;
 use App\Http\Controllers\Api\Seller\IdentityDocumentController;
+use App\Http\Controllers\Api\Seller\InsightsController;
 use App\Http\Controllers\Api\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Api\Seller\PaymentMethodController;
 use App\Http\Controllers\Api\Seller\PhotoStudioController as SellerPhotoStudioController;
@@ -327,6 +328,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/orders/{order}/refused', [SellerOrderController::class, 'refused']);
         Route::get('/orders/{order}', [SellerOrderController::class, 'show']);
         Route::get('/orders/{order}/label', [SellerOrderController::class, 'label']);
+        Route::post('/orders/{order}/thank-you-card', [InsightsController::class, 'thankYouCoupon'])->middleware('throttle:20,1');
+        Route::get('/orders/{order}/thank-you-card', [InsightsController::class, 'thankYouCard']);
+        Route::get('/insights', [InsightsController::class, 'index']);
+        Route::post('/insights/products/{product}/discount', [InsightsController::class, 'sendDiscount'])
+            ->middleware('throttle:10,1');
 
         // دعم البائع - التواصل مع الإدارة
         Route::get('/support', [SupportController::class, 'index'])->name('api.seller.support.index');

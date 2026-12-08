@@ -77,6 +77,20 @@
                         <i class="bi bi-printer" aria-hidden="true"></i> {{ __('طباعة ملصق الشحنة') }}
                     </a>
                 @endunless
+                @unless (in_array($parcel->status, App\Models\Shipment::CLOSED, true))
+                    <form method="POST" action="{{ route('seller.orders.thank-you-card.store', $order) }}" target="_blank" class="d-flex gap-1" data-thank-you-card>
+                        @csrf
+                        <select name="percent" class="form-select form-select-sm w-auto" aria-label="{{ __('خصم للطلب الجاي') }}">
+                            <option value="0">{{ __('بلا خصم') }}</option>
+                            @foreach (App\Coupons\SellerTargetedCoupons::THANK_YOU_PERCENTS as $p)
+                                <option value="{{ $p }}" @selected($p === 10)>{{ __('خصم :n% للطلب الجاي', ['n' => $p]) }}</option>
+                            @endforeach
+                        </select>
+                        <button class="btn btn-outline-success btn-sm text-nowrap">
+                            <i class="bi bi-heart" aria-hidden="true"></i> {{ __('بطاقة شكر') }}
+                        </button>
+                    </form>
+                @endunless
                 <a href="{{ route('seller.orders.index') }}" class="btn btn-outline-secondary btn-sm">كل الطلبات</a>
             </div>
         </div>

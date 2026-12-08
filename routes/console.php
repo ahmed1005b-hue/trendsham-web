@@ -56,6 +56,9 @@ Schedule::command('products:index-images')->everyFiveMinutes()->withoutOverlappi
 // تذكير السلة المتروكة: كل ساعة نهاراً فقط (لا إزعاج ليلاً)
 Schedule::command('cart:remind-abandoned')->hourly()->between('10:00', '21:00')->withoutOverlapping();
 
+// تذكير الزبون يقيّم بعد يومين من استلام الطرد (نهاراً)
+Schedule::command('reviews:remind')->dailyAt('18:00')->withoutOverlapping();
+
 // نسخة احتياطية يومية من قاعدة البيانات (تُحفظ 14 يوماً)
 Schedule::command('db:backup')->dailyAt('03:30')->withoutOverlapping();
 

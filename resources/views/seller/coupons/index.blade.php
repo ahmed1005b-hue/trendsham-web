@@ -80,7 +80,13 @@
                         <div class="small">{{ __('جُمع :issued من :total · استُخدم :used', ['issued' => number_format($c->issued_count), 'total' => number_format($c->total_limit), 'used' => number_format($c->redeemed_count)]) }}</div>
                         <div class="ts-cp-bar" aria-hidden="true"><span style="width: {{ $pct }}%"></span></div>
                         <div class="ts-cp-meta">
-                            <span>{{ $c->audience === 'followers' ? 'لمتابعي المتجر' : ($c->auto_followers ? 'للجمع + المتابعين' : 'للجمع من المتجر') }}</span>
+                            <span>{{ match (true) {
+                                $c->trigger === 'interested' => __('للمهتمين بالمنتج'),
+                                $c->trigger === 'thank_you' => __('بطاقة الشكر'),
+                                $c->audience === 'followers' => 'لمتابعي المتجر',
+                                (bool) $c->auto_followers => 'للجمع + المتابعين',
+                                default => 'للجمع من المتجر',
+                            } }}</span>
                             @if ($c->min_order_amount > 0)
                                 <span>{{ __('حد أدنى :amount ل.س', ['amount' => number_format($c->min_order_amount / 100)]) }}</span>
                             @endif
@@ -88,7 +94,7 @@
                         </div>
                         <div class="d-flex flex-wrap gap-2 mt-1">
                             <a href="{{ route('seller.coupons.show', $c) }}" class="btn btn-outline-secondary btn-sm">الإحصائيات</a>
-                            @if (in_array($c->status, ['active', 'paused', 'pending_review'], true))
+                            @if (in_array($c->status, ['active', 'paused', 'pending_review'], true) && \App\Coupons\SellerCampaignWriter::isEditable($c))
                                 <a href="{{ route('seller.coupons.edit', $c) }}" class="btn btn-outline-secondary btn-sm">تعديل</a>
                             @endif
                             @if (in_array($c->status, ['active', 'paused'], true))

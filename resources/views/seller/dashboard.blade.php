@@ -333,6 +333,12 @@
             </a>
         </div>
         <div class="col-6 col-md-4 col-lg-2">
+            <a href="{{ route('seller.insights') }}" class="ts-action-btn">
+                <span class="ts-kpi-icon ts-tone ts-tone--gold"><i class="bi bi-lightbulb" aria-hidden="true"></i></span>
+                <span class="ts-action-label">{{ __('فرص البيع') }}</span>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
             <a href="{{ route('seller.coupons.index') }}" class="ts-action-btn">
                 <span class="ts-kpi-icon ts-tone ts-tone--emerald"><i class="bi bi-ticket-perforated" aria-hidden="true"></i></span>
                 <span class="ts-action-label">الكوبونات</span>

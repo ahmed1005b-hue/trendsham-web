@@ -43,7 +43,7 @@
             @endif
         </div>
         <div class="d-flex gap-2">
-            @if (in_array($campaign->status, ['active', 'paused', 'pending_review'], true))
+            @if (in_array($campaign->status, ['active', 'paused', 'pending_review'], true) && \App\Coupons\SellerCampaignWriter::isEditable($campaign))
                 <a href="{{ route('seller.coupons.edit', $campaign) }}" class="btn btn-outline-secondary btn-sm">{{ $campaign->isLocked() ? 'تمديد / زيادة العدد' : 'تعديل' }}</a>
             @endif
             @if (in_array($campaign->status, ['active', 'paused'], true))

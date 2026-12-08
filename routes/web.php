@@ -75,6 +75,7 @@ use App\Http\Controllers\Seller\AssistantController;
 use App\Http\Controllers\Seller\CouponCampaignController as SellerCouponController;
 use App\Http\Controllers\Seller\DailyDealController as SellerDailyDealController;
 use App\Http\Controllers\Seller\DashboardController as SellerDashboard;
+use App\Http\Controllers\Seller\InsightsController;
 use App\Http\Controllers\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Seller\PhotoStudioController as SellerPhotoStudioController;
 use App\Http\Controllers\Seller\ProductController as SellerProductController;
@@ -86,6 +87,7 @@ use App\Http\Controllers\Seller\ShowcaseController as SellerShowcaseController;
 use App\Http\Controllers\Seller\StoryController as SellerStoryController;
 use App\Http\Controllers\Seller\SupportAccessController as SellerSupportAccessController;
 use App\Http\Controllers\Seller\SupportController;
+use App\Http\Controllers\Seller\ThankYouCardController;
 use App\Http\Controllers\Seller\WalletController as SellerWalletController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SizeProfileController;
@@ -437,6 +439,9 @@ Route::middleware(['auth', 'role:employee'])->prefix('employee')->name('employee
 Route::middleware(['auth', 'role:seller', 'seller.store'])->prefix('seller')->name('seller.')->group(function () {
     Route::get('/dashboard', [SellerDashboard::class, 'index'])->name('dashboard');
     Route::get('/analytics', [SellerDashboard::class, 'analytics'])->name('analytics');
+    Route::get('/insights', [InsightsController::class, 'index'])->name('insights');
+    Route::post('/insights/products/{product}/discount', [InsightsController::class, 'sendDiscount'])
+        ->middleware('throttle:10,1')->name('insights.discount');
     Route::get('/store/edit', [SellerDashboard::class, 'editStore'])->name('store.edit');
     Route::put('/store', [SellerDashboard::class, 'updateProfile'])->name('store.update');
     Route::put('/profile', [SellerDashboard::class, 'updateProfile'])->name('profile.update');
@@ -461,6 +466,8 @@ Route::middleware(['auth', 'role:seller', 'seller.store'])->prefix('seller')->na
     Route::get('/orders', [SellerOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [SellerOrderController::class, 'show'])->name('orders.show');
     Route::get('/orders/{order}/label', [SellerOrderController::class, 'label'])->name('orders.label');
+    Route::post('/orders/{order}/thank-you-card', [ThankYouCardController::class, 'store'])->middleware('throttle:20,1')->name('orders.thank-you-card.store');
+    Route::get('/orders/{order}/thank-you-card', [ThankYouCardController::class, 'show'])->name('orders.thank-you-card');
     Route::post('/orders/{order}/status', [SellerOrderController::class, 'updateStatus'])->name('orders.updateStatus');
     Route::post('/orders/{order}/refused', [SellerOrderController::class, 'refused'])->name('orders.refused');
 

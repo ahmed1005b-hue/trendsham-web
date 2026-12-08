@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SellerProfile;
 use App\Support\AppCache;
 use App\Support\ProductSearch;
+use App\Support\SearchLog;
 use Illuminate\Http\Request;
 
 class SearchController extends Controller
@@ -14,10 +15,14 @@ class SearchController extends Controller
         $query = trim((string) $request->get('q', ''));
         // نفس بحث التطبيق: اسم المتجر والقسم ورمز المنتج، مع فلاتر القسم والمتجر والتوفر والتقييم والخصم
         $filters = $request->only(['q', 'category', 'store', 'in_stock', 'min_rating', 'on_sale', 'min_price', 'max_price', 'sort']);
+        $products = ProductSearch::query($filters)->paginate(24)->withQueryString();
+        if ($products->currentPage() === 1) {
+            SearchLog::record($query, $products->total());
+        }
 
         return view('search.index', [
             'query' => $query,
-            'products' => ProductSearch::query($filters)->paginate(24)->withQueryString(),
+            'products' => $products,
             'sort' => $request->get('sort', $query !== '' ? 'relevance' : 'newest'),
             'minPrice' => $request->get('min_price'),
             'maxPrice' => $request->get('max_price'),

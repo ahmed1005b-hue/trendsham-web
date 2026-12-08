@@ -100,10 +100,19 @@ class SellerCampaignWriter
         };
     }
 
-    /** ما أوقفته الإدارة أو رفضته لا يعدّله البائع. */
+    /** ما أوقفته الإدارة أو رفضته لا يعدّله البائع، ولا ما بُعث لزبائن محددين (المهتمين، بطاقة الشكر). */
     public static function isEditable(CouponCampaign $campaign): bool
     {
-        return ! in_array($campaign->status, ['suspended', 'rejected'], true);
+        return self::notEditableReason($campaign) === null;
+    }
+
+    public static function notEditableReason(CouponCampaign $campaign): ?string
+    {
+        return match (true) {
+            $campaign->audience === 'specific' => __('هالكوبون انبعت لزبائن محددين وما بيتعدّل. فيك توقفه أو تحذفه.'),
+            in_array($campaign->status, ['suspended', 'rejected'], true) => __('لا يمكن تعديل كوبون أوقفته أو رفضته الإدارة.'),
+            default => null,
+        };
     }
 
     /** رسالة البائع بعد الإنشاء: يعمل الآن، أو ينتظر موافقة الإدارة. */

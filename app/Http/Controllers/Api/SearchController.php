@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Support\ProductSearch;
+use App\Support\SearchLog;
 use Illuminate\Http\Request;
 
 class SearchController extends Controller
@@ -16,7 +17,12 @@ class SearchController extends Controller
     {
         $products = ProductSearch::query($request->only(['q', 'category', 'store', 'in_stock', 'min_rating', 'on_sale', 'min_price', 'max_price', 'sort']));
 
-        return ProductResource::collection($products->paginate(min(max((int) $request->get('per_page', 20), 1), 100)));
+        $page = $products->paginate(min(max((int) $request->get('per_page', 20), 1), 100));
+        if ($page->currentPage() === 1) {
+            SearchLog::record((string) $request->get('q', ''), $page->total());
+        }
+
+        return ProductResource::collection($page);
     }
 
     /**

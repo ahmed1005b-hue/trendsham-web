@@ -82,8 +82,8 @@ class CouponController extends Controller
     public function update(Request $request, CouponCampaign $campaign): JsonResponse
     {
         abort_unless(Gate::allows('manage', $campaign), 404);
-        if (! SellerCampaignWriter::isEditable($campaign)) {
-            return response()->json(['message' => __('لا يمكن تعديل كوبون أوقفته أو رفضته الإدارة.')], 403);
+        if ($reason = SellerCampaignWriter::notEditableReason($campaign)) {
+            return response()->json(['message' => $reason], 403);
         }
 
         $data = $request->validate(SellerCampaignWriter::updateRules($campaign, $request->user()->sellerProfile), SellerCampaignWriter::messages());
@@ -132,6 +132,7 @@ class CouponController extends Controller
             'status_label' => __($c->statusLabel()),
             'review_note' => $c->review_note,
             'is_locked' => $c->isLocked(),
+            'is_editable' => SellerCampaignWriter::isEditable($c),
             'auto_followers' => (bool) $c->auto_followers,
             'buy_product_id' => $c->buy_product_id,
             'gift_product_id' => $c->gift_product_id,

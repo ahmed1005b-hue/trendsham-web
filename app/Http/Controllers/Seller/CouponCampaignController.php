@@ -76,7 +76,7 @@ class CouponCampaignController extends Controller
     public function update(Request $r, CouponCampaign $campaign)
     {
         abort_unless(Gate::allows('manage', $campaign), 404);
-        abort_unless(SellerCampaignWriter::isEditable($campaign), 403, __('لا يمكن تعديل كوبون أوقفته أو رفضته الإدارة.'));
+        abort_unless(SellerCampaignWriter::isEditable($campaign), 403, (string) SellerCampaignWriter::notEditableReason($campaign));
 
         $data = $r->validate(SellerCampaignWriter::updateRules($campaign, $this->store_($r)), SellerCampaignWriter::messages());
         $this->writer->update($campaign, $data);

@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\CartItem;
 use App\Models\Category;
+use App\Models\Favorite;
 use App\Models\Order;
 use App\Models\PlatformSetting;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\FindsUntranslatedArabic;
 use Tests\TestCase;
 
@@ -44,6 +46,10 @@ class WebSellerPagesTranslatedTest extends TestCase
         $order = Order::firstOrFail();
         auth()->logout();
 
+        // «فرص البيع» بمحتوى: بحث، ومهتم بالمنتج
+        DB::table('search_logs')->insert(['term' => 'red mug', 'day' => now()->toDateString(), 'searches' => 3, 'empty_searches' => 3]);
+        Favorite::create(['user_id' => User::factory()->create(['role' => 'customer'])->id, 'product_id' => $product->id]);
+
         $employee = User::factory()->create([
             'role' => 'employee', 'employee_status' => 'approved', 'status' => 'active',
             'first_name' => 'Eli', 'last_name' => 'Ray',
@@ -58,6 +64,7 @@ class WebSellerPagesTranslatedTest extends TestCase
             'orders' => route('seller.orders.index'),
             'order' => route('seller.orders.show', $order),
             'coupons' => route('seller.coupons.index'),
+            'sales opportunities' => route('seller.insights'),
             'new coupon' => route('seller.coupons.create'),
             'daily deals' => route('seller.daily-deals.index'),
             'new daily deal' => route('seller.daily-deals.create'),
