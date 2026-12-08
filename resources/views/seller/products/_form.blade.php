@@ -91,16 +91,67 @@
         <input id="product-sku" type="text" name="sku" autocomplete="off" class="form-control" value="{{ old('sku', $product->sku ?? '') }}" required>
         @error('sku') <div class="text-danger small">{{ $message }}</div> @enderror
     </div>
+    @php
+        // السعر بالدولار: يظهر الخيار إذا وضع المدير سعر الدولار، أو إذا كان المنتج مسعّراً بالدولار من قبل
+        $usdRate = \App\Services\UsdPricing::rate();
+        $pricedInUsd = isset($product) && $product->usd_price !== null;
+        $currency = old('price_currency', $pricedInUsd ? 'USD' : 'SYP');
+        $priceValue = $pricedInUsd ? $product->usd_price / 100 : (isset($product) ? $product->price / 100 : '');
+        $compareSource = $pricedInUsd ? $product->usd_compare_at_price : ($product->compare_at_price ?? null);
+    @endphp
     <div class="col-md-3">
-        <label for="product-price" class="form-label">السعر (ل.س)</label>
-        <input id="product-price" type="number" step="0.01" min="1" name="price" autocomplete="off" class="form-control" value="{{ old('price', isset($product) ? $product->price / 100 : '') }}" required>
+        <label for="product-price" class="form-label">السعر</label>
+        <div class="input-group">
+            <input id="product-price" type="number" step="0.01" min="{{ $currency === 'USD' ? '0.01' : '1' }}" name="price" autocomplete="off" class="form-control" value="{{ old('price', $priceValue) }}" required data-price-input>
+            @if ($usdRate || $pricedInUsd)
+                <select name="price_currency" class="form-select flex-grow-0 w-auto" aria-label="{{ __('عملة السعر') }}" data-price-currency>
+                    <option value="SYP" @selected($currency !== 'USD')>ل.س</option>
+                    <option value="USD" @selected($currency === 'USD') @disabled(! $usdRate)>$</option>
+                </select>
+            @else
+                <span class="input-group-text">ل.س</span>
+                <input type="hidden" name="price_currency" value="SYP">
+            @endif
+        </div>
+        @if ($usdRate)
+            <div class="form-text" data-usd-preview data-rate="{{ $usdRate }}" @if ($currency !== 'USD') hidden @endif>
+                {{ __('الزبون بيشوفه:') }} <span data-usd-preview-value></span> ل.س
+                <span class="d-block">{{ __('1 دولار = :rate ل.س، والسعر بيتحدّث لحاله لما يتغيّر.', ['rate' => number_format($usdRate)]) }}</span>
+            </div>
+        @endif
         @error('price') <div class="text-danger small">{{ $message }}</div> @enderror
+        @error('price_currency') <div class="text-danger small">{{ $message }}</div> @enderror
     </div>
     <div class="col-md-3">
         <label for="product-compare-at-price" class="form-label">السعر قبل الخصم (اختياري)</label>
-        <input id="product-compare-at-price" type="number" step="0.01" name="compare_at_price" autocomplete="off" class="form-control" value="{{ old('compare_at_price', isset($product) && $product->compare_at_price ? $product->compare_at_price / 100 : '') }}">
+        <input id="product-compare-at-price" type="number" step="0.01" name="compare_at_price" autocomplete="off" class="form-control" value="{{ old('compare_at_price', $compareSource ? $compareSource / 100 : '') }}">
         @error('compare_at_price') <div class="text-danger small">{{ $message }}</div> @enderror
     </div>
+    @if ($usdRate)
+    @push('scripts')
+    <script>
+    (function () {
+        const select = document.querySelector('[data-price-currency]');
+        const input = document.querySelector('[data-price-input]');
+        const preview = document.querySelector('[data-usd-preview]');
+        if (!select || !input || !preview) return;
+        const rate = Number(preview.dataset.rate);
+        const out = preview.querySelector('[data-usd-preview-value]');
+        const update = function () {
+            const usd = select.value === 'USD';
+            preview.hidden = !usd;
+            input.min = usd ? '0.01' : '1';
+            const lira = Number(input.value) * rate;
+            const step = lira >= 1000 ? 100 : 1;
+            out.textContent = input.value ? Math.max(1, Math.round(lira / step) * step).toLocaleString('en-US') : '—';
+        };
+        select.addEventListener('change', update);
+        input.addEventListener('input', update);
+        update();
+    })();
+    </script>
+    @endpush
+    @endif
     <div class="col-md-3">
         <label for="product-status" class="form-label">الحالة</label>
         <select id="product-status" name="status" class="form-select">

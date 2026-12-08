@@ -72,6 +72,23 @@
 
                 <hr class="my-4">
 
+                <h2 class="h5 mb-3" id="usd-rate">سعر الدولار</h2>
+                <p class="text-muted small mb-3">
+                    البائع يقدر يكتب سعر منتجه بالدولار، والزبون يشوفه بالليرة حسب هالسعر.
+                    لما تغيّره، تتحدّث أسعار كل المنتجات المسعّرة بالدولار فوراً.
+                    اتركه فاضي إذا ما بدك تسعير بالدولار.
+                </p>
+                <label class="form-label small mb-1" for="usd_rate">{{ __('1 دولار =') }}</label>
+                <div class="input-group mb-1">
+                    <input type="number" name="usd_rate" id="usd_rate" class="form-control" min="1" max="100000000" step="1"
+                           value="{{ old('usd_rate', $setting->usd_rate) }}" data-usd-rate>
+                    <span class="input-group-text">ل.س</span>
+                </div>
+                <div class="form-text mb-3">{{ __('منتجات مسعّرة بالدولار الآن: :count', ['count' => $usdProductsCount]) }}</div>
+                @error('usd_rate') <div class="text-danger small mb-3">{{ $message }}</div> @enderror
+
+                <hr class="my-4">
+
                 <h2 class="h5 mb-3">مهل المرتجعات</h2>
                 <p class="text-muted small mb-3">
                     عدد الأيام لكل مرحلة من مسار الإرجاع. التغيير يطبّق على المهل اللي تبدأ بعد الحفظ.

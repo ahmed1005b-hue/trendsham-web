@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\PlatformSetting;
+use App\Models\Product;
 use App\Returns\ReturnSettings;
 use App\Services\PlatformSettingsUpdater;
 use Illuminate\Http\Request;
@@ -25,6 +26,8 @@ class SettingController extends Controller
                 ->mapWithKeys(fn (string $key) => [$key => $setting->getAttribute($key)])->all(),
             'sham_cash_wallet' => $setting->sham_cash_wallet,
             'sham_cash_holder' => $setting->sham_cash_holder,
+            'usd_rate' => $setting->usd_rate !== null ? (int) $setting->usd_rate : null,
+            'usd_products_count' => Product::whereNotNull('usd_price')->count(),
         ]);
     }
 

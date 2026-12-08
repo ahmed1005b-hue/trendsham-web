@@ -94,6 +94,7 @@ use App\Http\Controllers\ChatAssistantController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\ReverseGeocodeController;
 use App\Http\Controllers\Seller\AssistantController;
+use App\Services\UsdPricing;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -285,6 +286,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/products', [SellerProductController::class, 'index']);
         Route::post('/products', [SellerProductController::class, 'store']);
         Route::post('/products/import', SellerProductImportController::class)->middleware('throttle:10,1');
+        Route::get('/products/usd-rate', fn () => response()->json(['usd_rate' => UsdPricing::rate()]));
         Route::post('/products/{product}', [SellerProductController::class, 'update']); // POST + _method=PUT لدعم رفع الصور
         Route::delete('/products/{product}', [SellerProductController::class, 'destroy']);
         Route::put('/products/{product}/quick-stock', [SellerProductController::class, 'quickStock']);

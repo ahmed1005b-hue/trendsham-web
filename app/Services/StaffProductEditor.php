@@ -48,6 +48,12 @@ class StaffProductEditor
             // السعر الجديد أبطل الخصم القديم: لا يبقى «خصم» وهمي
             $attributes['compare_at_price'] = null;
         }
+        // الفريق يعدّل بالليرة: إذا غيّر سعر منتج مسعّر بالدولار يصير سعره ثابتاً بالليرة
+        if ($product->usd_price !== null && ($attributes['price'] !== (int) $product->price
+            || (array_key_exists('compare_at_price', $attributes) && $attributes['compare_at_price'] !== ($product->compare_at_price !== null ? (int) $product->compare_at_price : null)))) {
+            $attributes['usd_price'] = null;
+            $attributes['usd_compare_at_price'] = null;
+        }
         $product->update($attributes);
 
         $this->variants->applyStockEdit(

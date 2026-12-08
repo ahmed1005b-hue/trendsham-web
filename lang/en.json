@@ -4131,5 +4131,15 @@
     "مثال": "Example",
     "قميص قطن رجالي": "Men's cotton shirt",
     "كاسة قهوة سيراميك": "Ceramic coffee cup",
-    "قميص قطن 100%، مريح للصيف.": "100% cotton shirt, comfortable for summer."
+    "قميص قطن 100%، مريح للصيف.": "100% cotton shirt, comfortable for summer.",
+    "عملة السعر": "Price currency",
+    "الزبون بيشوفه:": "Customers see:",
+    "1 دولار = :rate ل.س، والسعر بيتحدّث لحاله لما يتغيّر.": "1 USD = :rate SYP. The price updates by itself when the rate changes.",
+    "التسعير بالدولار غير متاح الآن، اكتب السعر بالليرة.": "Pricing in dollars is not available now. Enter the price in Syrian pounds.",
+    "أقل سعر للمنتج 0.01 دولار.": "The lowest product price is 0.01 USD.",
+    "أعلى سعر للمنتج مليون دولار.": "The highest product price is one million USD.",
+    "سعر الدولار": "Dollar rate",
+    "البائع يقدر يكتب سعر منتجه بالدولار، والزبون يشوفه بالليرة حسب هالسعر. لما تغيّره، تتحدّث أسعار كل المنتجات المسعّرة بالدولار فوراً. اتركه فاضي إذا ما بدك تسعير بالدولار.": "Sellers can price products in dollars, and customers see the price in Syrian pounds at this rate. When you change it, all dollar-priced products update at once. Leave it empty if you don't want dollar pricing.",
+    "1 دولار =": "1 USD =",
+    "منتجات مسعّرة بالدولار الآن: :count": "Products priced in dollars now: :count"
 }

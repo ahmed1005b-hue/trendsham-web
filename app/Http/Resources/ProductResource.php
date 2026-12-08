@@ -63,6 +63,9 @@ class ProductResource extends JsonResource
             'sku' => $this->sku,
             'price' => $this->price / 100,
             'compare_at_price' => $this->compare_at_price ? $this->compare_at_price / 100 : null,
+            // السعر بالدولار كما كتبه البائع (null = مسعّر بالليرة)
+            'usd_price' => $this->usd_price !== null ? $this->usd_price / 100 : null,
+            'usd_compare_at_price' => $this->usd_compare_at_price !== null ? $this->usd_compare_at_price / 100 : null,
             'discount_percentage' => $this->discount_percentage,
             'effective_price' => $effectiveMinor / 100,
             'formatted_effective_price' => number_format($effectiveMinor / 100, 0, '.', ',').' '.__('ل.س'),

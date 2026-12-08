@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\FreesUniqueValuesWhenTrashed;
+use App\Services\UsdPricing;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -24,6 +25,8 @@ class Product extends Model
         'sku',
         'price',
         'compare_at_price',
+        'usd_price',
+        'usd_compare_at_price',
         'stock_quantity',
         'weight_grams',
         'low_stock_threshold',
@@ -47,8 +50,12 @@ class Product extends Model
      */
     public static function priceRules(Request $request): array
     {
+        // السعر بالدولار (price_currency=USD): أقل سعر 0.01 $، ويُحوَّل لليرة عند الحفظ (UsdPricing)
+        $usd = UsdPricing::isUsd($request);
+
         return [
-            'price' => ['required', 'numeric', 'min:1', 'max:'.self::MAX_PRICE],
+            ...UsdPricing::currencyRules(),
+            'price' => ['required', 'numeric', 'min:'.($usd ? '0.01' : '1'), 'max:'.($usd ? UsdPricing::MAX_USD : self::MAX_PRICE)],
             'compare_at_price' => ['nullable', 'numeric', 'gt:price', function (string $attribute, mixed $value, Closure $fail) use ($request): void {
                 $price = (float) $request->input('price');
                 if ($price > 0 && (float) $value > $price * self::MAX_LIST_PRICE_MULTIPLIER) {
@@ -59,11 +66,13 @@ class Product extends Model
     }
 
     /** @return array<string, string> */
-    public static function priceMessages(): array
+    public static function priceMessages(?Request $request = null): array
     {
+        $usd = $request !== null && UsdPricing::isUsd($request);
+
         return [
-            'price.min' => __('أقل سعر للمنتج 1 ل.س.'),
-            'price.max' => __('أعلى سعر للمنتج مليار ل.س.'),
+            'price.min' => $usd ? __('أقل سعر للمنتج 0.01 دولار.') : __('أقل سعر للمنتج 1 ل.س.'),
+            'price.max' => $usd ? __('أعلى سعر للمنتج مليون دولار.') : __('أعلى سعر للمنتج مليار ل.س.'),
             'compare_at_price.gt' => __('السعر قبل الخصم يجب أن يكون أعلى من السعر الحالي.'),
         ];
     }

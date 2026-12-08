@@ -15,7 +15,7 @@ class PlatformSetting extends Model
         'returns_window_days', 'returns_seller_response_days', 'returns_dispute_days', 'returns_ship_back_days',
         'social_instagram', 'social_facebook', 'social_tiktok', 'social_x', 'social_whatsapp',
         'shipping_parcel_fee', 'shipping_heavy_parcel_fee', 'shipping_home_extra',
-        'seller_debt_limit', 'self_delivery_min_orders', 'sham_cash_wallet', 'sham_cash_holder'];
+        'seller_debt_limit', 'self_delivery_min_orders', 'sham_cash_wallet', 'sham_cash_holder', 'usd_rate'];
 
     /**
      * حسابات المتجر على مواقع التواصل بالترتيب الظاهر أسفل الموقع.

@@ -49,7 +49,12 @@
                                 @endif
                             </td>
                             <td translate="no">{{ $product->name }}</td>
-                            <td>{{ number_format($product->price / 100) }} ل.س</td>
+                            <td>
+                                {{ number_format($product->price / 100) }} ل.س
+                                @if ($product->usd_price !== null)
+                                    <div class="small text-muted" data-usd-price>${{ rtrim(rtrim(number_format($product->usd_price / 100, 2, '.', ','), '0'), '.') }}</div>
+                                @endif
+                            </td>
                             <td>
                                 {{ $product->stock_quantity }}
                                 @if ($product->isLowStock())

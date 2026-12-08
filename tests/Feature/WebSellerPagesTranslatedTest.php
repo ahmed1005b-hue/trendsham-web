@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CartItem;
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\PlatformSetting;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\User;
@@ -30,8 +31,9 @@ class WebSellerPagesTranslatedTest extends TestCase
         $product = Product::create([
             'vendor_id' => $store->id, 'category_id' => $category->id,
             'name' => 'Blue Mug', 'description' => 'A blue mug.', 'slug' => 'blue-mug', 'sku' => 'SKU-MUG',
-            'price' => 10000, 'stock_quantity' => 2, 'status' => 'active', 'admin_approved_at' => now(),
+            'price' => 10000, 'usd_price' => 100, 'stock_quantity' => 2, 'status' => 'active', 'admin_approved_at' => now(),
         ]);
+        PlatformSetting::current()->update(['usd_rate' => 100]);   // خيار السعر بالدولار ظاهر في نموذج المنتج
 
         $customer = User::factory()->create(['role' => 'customer', 'first_name' => 'Sam', 'last_name' => 'Lee']);
         CartItem::create(['user_id' => $customer->id, 'product_id' => $product->id, 'quantity' => 1]);

@@ -4132,5 +4132,15 @@
     "مثال": "Örnek",
     "قميص قطن رجالي": "Erkek pamuklu gömlek",
     "كاسة قهوة سيراميك": "Seramik kahve fincanı",
-    "قميص قطن 100%، مريح للصيف.": "%100 pamuklu gömlek, yaz için rahat."
+    "قميص قطن 100%، مريح للصيف.": "%100 pamuklu gömlek, yaz için rahat.",
+    "عملة السعر": "Fiyat para birimi",
+    "الزبون بيشوفه:": "Müşteri görür:",
+    "1 دولار = :rate ل.س، والسعر بيتحدّث لحاله لما يتغيّر.": "1 USD = :rate SYP. Kur değişince fiyat kendiliğinden güncellenir.",
+    "التسعير بالدولار غير متاح الآن، اكتب السعر بالليرة.": "Dolarla fiyatlandırma şu an kullanılamıyor. Fiyatı Suriye lirası olarak yazın.",
+    "أقل سعر للمنتج 0.01 دولار.": "En düşük ürün fiyatı 0,01 USD'dir.",
+    "أعلى سعر للمنتج مليون دولار.": "En yüksek ürün fiyatı bir milyon USD'dir.",
+    "سعر الدولار": "Dolar kuru",
+    "البائع يقدر يكتب سعر منتجه بالدولار، والزبون يشوفه بالليرة حسب هالسعر. لما تغيّره، تتحدّث أسعار كل المنتجات المسعّرة بالدولار فوراً. اتركه فاضي إذا ما بدك تسعير بالدولار.": "Satıcılar ürün fiyatını dolarla yazabilir; müşteri bu kura göre Suriye lirası görür. Kuru değiştirince dolarla fiyatlanan tüm ürünler hemen güncellenir. Dolarla fiyatlandırma istemiyorsanız boş bırakın.",
+    "1 دولار =": "1 USD =",
+    "منتجات مسعّرة بالدولار الآن: :count": "Şu an dolarla fiyatlanan ürünler: :count"
 }

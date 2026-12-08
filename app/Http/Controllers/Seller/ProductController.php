@@ -9,6 +9,7 @@ use App\Models\ProductImage;
 use App\Services\ImageUploadService;
 use App\Services\PhotoStudio\PhotoStudio;
 use App\Services\ProductVariantSync;
+use App\Services\UsdPricing;
 use App\Support\ProductOptions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -48,8 +49,7 @@ class ProductController extends Controller
             ...$validated,
             'weight_grams' => Product::gramsFromKg($validated['weight_kg'] ?? null),
             'slug' => Str::slug($validated['name']).'-'.Str::random(6),
-            'price' => (int) round($validated['price'] * 100),
-            'compare_at_price' => ! empty($validated['compare_at_price']) ? (int) round($validated['compare_at_price'] * 100) : null,
+            ...UsdPricing::attributes($validated, $request),
         ]);
 
         // الرصيد الافتتاحي أولاً، ثم مطابقة الألوان/المقاسات تسجّل الفرق — فمجموع الحركات = الرصيد الفعلي
@@ -96,8 +96,7 @@ class ProductController extends Controller
         $product->update([
             ...Arr::except($validated, ['stock_quantity']),
             'weight_grams' => Product::gramsFromKg($validated['weight_kg'] ?? null),
-            'price' => (int) round($validated['price'] * 100),
-            'compare_at_price' => ! empty($validated['compare_at_price']) ? (int) round($validated['compare_at_price'] * 100) : null,
+            ...UsdPricing::attributes($validated, $request),
         ]);
 
         // أي إعادة تفعيل بعد ما كان المنتج معطّل/مسودة تحتاج مراجعة إدارة من جديد -
@@ -274,6 +273,6 @@ class ProductController extends Controller
             'variant_original_color.*' => ['nullable', 'string', 'max:50'],
             'variant_price_adjustment.*' => ['nullable', 'numeric', 'min:0'],
             'variant_stock_quantity.*' => ['nullable', 'integer', 'min:0'],
-        ], [...ImageUploadService::validationMessages('images.*'), ...Product::priceMessages()]);
+        ], [...ImageUploadService::validationMessages('images.*'), ...Product::priceMessages($request)]);
     }
 }
