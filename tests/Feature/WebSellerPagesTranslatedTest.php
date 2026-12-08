@@ -51,6 +51,7 @@ class WebSellerPagesTranslatedTest extends TestCase
             'dashboard' => route('seller.dashboard'),
             'products' => route('seller.products.index'),
             'new product' => route('seller.products.create'),
+            'products from excel' => route('seller.products.import'),
             'edit product' => route('seller.products.edit', $product),
             'orders' => route('seller.orders.index'),
             'order' => route('seller.orders.show', $order),

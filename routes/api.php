@@ -70,6 +70,7 @@ use App\Http\Controllers\Api\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Api\Seller\PaymentMethodController;
 use App\Http\Controllers\Api\Seller\PhotoStudioController as SellerPhotoStudioController;
 use App\Http\Controllers\Api\Seller\ProductController as SellerProductController;
+use App\Http\Controllers\Api\Seller\ProductImportController as SellerProductImportController;
 use App\Http\Controllers\Api\Seller\ProductOptionsController;
 use App\Http\Controllers\Api\Seller\ProfileController as SellerProfileController;
 use App\Http\Controllers\Api\Seller\QuestionController;
@@ -283,6 +284,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/product-options', ProductOptionsController::class);
         Route::get('/products', [SellerProductController::class, 'index']);
         Route::post('/products', [SellerProductController::class, 'store']);
+        Route::post('/products/import', SellerProductImportController::class)->middleware('throttle:10,1');
         Route::post('/products/{product}', [SellerProductController::class, 'update']); // POST + _method=PUT لدعم رفع الصور
         Route::delete('/products/{product}', [SellerProductController::class, 'destroy']);
         Route::put('/products/{product}/quick-stock', [SellerProductController::class, 'quickStock']);

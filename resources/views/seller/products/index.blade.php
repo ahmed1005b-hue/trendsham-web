@@ -8,6 +8,9 @@
         <span class="navbar-brand mb-0 h1 ts-logo">تريند<span>شام</span> - منتجاتي</span>
         <div>
             <a href="{{ route('seller.dashboard') }}" class="btn btn-outline-secondary btn-sm">لوحة المتجر</a>
+            <a href="{{ route('seller.products.import') }}" class="btn btn-outline-primary btn-sm" data-products-import-link>
+                <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> من Excel
+            </a>
             <a href="{{ route('seller.products.create') }}" class="btn btn-primary btn-sm">+ منتج جديد</a>
         </div>
     </div>

@@ -78,6 +78,7 @@ use App\Http\Controllers\Seller\DashboardController as SellerDashboard;
 use App\Http\Controllers\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Seller\PhotoStudioController as SellerPhotoStudioController;
 use App\Http\Controllers\Seller\ProductController as SellerProductController;
+use App\Http\Controllers\Seller\ProductImportController as SellerProductImportController;
 use App\Http\Controllers\Seller\QuestionController;
 use App\Http\Controllers\Seller\ReturnController as SellerReturnController;
 use App\Http\Controllers\Seller\ShippingSettingsController;
@@ -143,6 +144,7 @@ Route::post('/recently-viewed/clear', function () {
 Route::get('/assistant/chat', [ChatAssistantController::class, 'show'])->middleware('throttle:60,1')->name('assistant.chat.show');
 Route::post('/assistant/chat/send', [ChatAssistantController::class, 'send'])->middleware('throttle:20,1')->name('assistant.chat.send');
 // التحقق من المستندات (رمز QR على كل PDF) — عامة بلا دخول، محدودة المحاولات
+Route::get('/products-template.xlsx', [SellerProductImportController::class, 'template'])->middleware('throttle:20,1')->name('products.import-template');
 Route::get('/verify', [VerifyController::class, 'index'])->middleware('throttle:30,1')->name('verify.index');
 Route::post('/verify/file', [VerifyController::class, 'checkFile'])->middleware('throttle:10,1')->name('verify.file');
 Route::get('/verify/{code}', [VerifyController::class, 'show'])->middleware('throttle:30,1')->name('verify.show');
@@ -443,6 +445,8 @@ Route::middleware(['auth', 'role:seller', 'seller.store'])->prefix('seller')->na
 
     Route::get('/products', [SellerProductController::class, 'index'])->name('products.index');
     Route::get('/products/create', [SellerProductController::class, 'create'])->name('products.create');
+    Route::get('/products/import', [SellerProductImportController::class, 'create'])->name('products.import');
+    Route::post('/products/import', [SellerProductImportController::class, 'store'])->middleware('throttle:10,1')->name('products.import.store');
     Route::post('/products', [SellerProductController::class, 'store'])->name('products.store');
     Route::get('/products/{product}/edit', [SellerProductController::class, 'edit'])->name('products.edit');
     Route::put('/products/{product}', [SellerProductController::class, 'update'])->name('products.update');
