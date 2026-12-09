@@ -13,7 +13,7 @@ class ProductQuestionAnswerResource extends JsonResource
             'id' => $this->id,
             'answer' => $this->answer,
             'is_seller_answer' => (bool) $this->is_seller_answer,
-            'author_name' => $this->whenLoaded('user', fn () => $this->user->name),
+            'author_name' => $this->whenLoaded('user', fn () => $this->user->first_name),
             'author_role' => $this->whenLoaded('user', fn () => $this->user->role),
             'created_at' => $this->created_at,
         ];

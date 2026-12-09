@@ -14,7 +14,7 @@ class ProductQuestionResource extends JsonResource
         return [
             'id' => $this->id,
             'question' => $this->question,
-            'asker_name' => $this->whenLoaded('user', fn () => $this->user->name),
+            'asker_name' => $this->whenLoaded('user', fn () => $this->user->first_name),
             'helpful_count' => $this->helpful_count,
             'is_helpful' => $this->isHelpfulBy($user),
             'is_answered' => $this->relationLoaded('answers')

@@ -367,7 +367,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/showcases/{showcase}/cancel', [SellerShowcaseController::class, 'cancel']);
     });
 
-    Route::middleware(['auth:sanctum', 'role:employee'])->prefix('employee')->group(function () {
+    Route::middleware(['auth:sanctum', 'role:employee', 'admin.2fa'])->prefix('employee')->group(function () {
         Route::get('/dashboard', [EmployeeController::class, 'dashboard']);
 
         Route::middleware('employee.section:orders')->group(function () {
@@ -432,8 +432,8 @@ Route::prefix('v1')->group(function () {
     });
 
     // ===== المدير - تحتاج توكن + دور admin =====
-    // أمان حساب المدير: يعمل قبل إعداد التحقق بخطوتين (باقي اللوحة مقفلة حتى يُعدّ)
-    Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/security')->group(function () {
+    // أمان حساب المدير والموظف: يعمل قبل إعداد التحقق بخطوتين (باقي اللوحة مقفلة حتى يُعدّ)
+    Route::middleware(['auth:sanctum', 'role:admin,employee'])->prefix('admin/security')->group(function () {
         Route::get('/two-factor', [AdminTwoFactorController::class, 'show']);
         Route::post('/two-factor', [AdminTwoFactorController::class, 'confirm'])->middleware('throttle:verify');
         Route::post('/two-factor/recovery-codes', [AdminTwoFactorController::class, 'regenerateRecoveryCodes'])->middleware('throttle:verify');

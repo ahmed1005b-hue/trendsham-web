@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\SellerProfile;
 use App\Models\User;
+use App\Returns\Models\ReturnEvent;
 use App\Returns\Models\ReturnRequest;
 use App\Returns\ReturnService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,7 +30,7 @@ class ReturnApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Storage::fake('public');
+        Storage::fake(ReturnEvent::PHOTO_DISK);
         $this->customer = $this->customer();
         $this->order = $this->order($this->customer, 3_000_000);
         $this->line = $this->order->items()->first();
@@ -98,7 +99,8 @@ class ReturnApiTest extends TestCase
             ->assertJsonPath('data.actions.can_dispute', false)
             ->assertJsonPath('data.actions.can_approve', false)
             ->assertJsonCount(1, 'data.events.0.photos');
-        $this->assertStringContainsString('/storage/', $response->json('data.events.0.photos.0'));
+        $this->assertStringContainsString('/return-photos/', $response->json('data.events.0.photos.0'));
+        $this->assertStringContainsString('signature=', $response->json('data.events.0.photos.0'));
         $this->assertSame(1, ReturnRequest::count());
     }
 

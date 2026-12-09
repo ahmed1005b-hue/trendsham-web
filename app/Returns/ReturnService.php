@@ -8,6 +8,7 @@ use App\Models\OrderItem;
 use App\Models\SellerProfile;
 use App\Models\Shipment;
 use App\Models\User;
+use App\Returns\Models\ReturnEvent;
 use App\Returns\Models\ReturnRefund;
 use App\Returns\Models\ReturnRequest;
 use App\Services\ImageUploadService;
@@ -62,7 +63,7 @@ class ReturnService
 
             $request = $this->persist($customer, $order, $lines, $reason, $description, $paths);
         } catch (\Throwable $e) {
-            Storage::disk('public')->delete($paths);
+            Storage::disk(ReturnEvent::PHOTO_DISK)->delete($paths);
 
             throw $e;
         }
@@ -127,14 +128,14 @@ class ReturnService
         $paths = [];
         try {
             foreach ($photos as $photo) {
-                $path = $this->images->store($photo, 'returns');
+                $path = $this->images->store($photo, 'returns', ReturnEvent::PHOTO_DISK);
                 if ($path === null) {
                     throw new \DomainException('إحدى الصور غير صالحة.');
                 }
                 $paths[] = $path;
             }
         } catch (\Throwable $e) {
-            Storage::disk('public')->delete($paths);
+            Storage::disk(ReturnEvent::PHOTO_DISK)->delete($paths);
 
             throw $e;
         }
@@ -296,7 +297,7 @@ class ReturnService
                 $this->event($r, $customer->id, 'customer', 'disputed', $note, $paths);
             });
         } catch (\Throwable $e) {
-            Storage::disk('public')->delete($paths);
+            Storage::disk(ReturnEvent::PHOTO_DISK)->delete($paths);
 
             throw $e;
         }

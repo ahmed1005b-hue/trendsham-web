@@ -106,6 +106,8 @@ class ReturnSettlement
                 $this->loyalty->restoreRedeemedForOrder($order);
                 // مكافأة «دعوة صديق» على طلب أُرجع كله تُسحب (وإلا تُجمع النقاط بالشراء ثم الإرجاع)
                 app(ReferralService::class)->reverseForCancelledOrder($order);
+            } else {
+                app(ReferralService::class)->reverseIfKeptBelowMinimum($order);
             }
         });
     }

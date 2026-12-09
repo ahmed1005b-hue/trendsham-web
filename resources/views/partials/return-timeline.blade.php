@@ -7,8 +7,8 @@
             @if ($event->note)
                 <div>{{ $event->note }}</div>
             @endif
-            @foreach ($event->photos ?? [] as $photo)
-                <a href="{{ asset('storage/'.$photo) }}" target="_blank"><img src="{{ asset('storage/'.$photo) }}" alt="" style="width:64px;height:64px;object-fit:cover" class="rounded border me-1"></a>
+            @foreach ($event->photoUrls() as $photoUrl)
+                <a href="{{ $photoUrl }}" target="_blank"><img src="{{ $photoUrl }}" alt="" style="width:64px;height:64px;object-fit:cover" class="rounded border me-1"></a>
             @endforeach
         </li>
     @endforeach

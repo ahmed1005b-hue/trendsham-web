@@ -1,13 +1,14 @@
 @extends('layouts.app')
 
-@section('title', __('أمان الحساب').' - '.__('لوحة المدير'))
+@php($isEmployee = $user->role === 'employee')
+@section('title', __('أمان الحساب').' - '.($isEmployee ? __('لوحة الموظف') : __('لوحة المدير')))
 
 @section('content')
 <nav class="navbar ts-header mb-4">
     <div class="container">
         <span class="navbar-brand mb-0 h1 ts-logo">تريند<span>شام</span> - {{ __('أمان الحساب') }}</span>
         @if ($user->hasTwoFactor())
-            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">{{ __('لوحة المدير') }}</a>
+            <a href="{{ route($isEmployee ? 'employee.dashboard' : 'admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">{{ $isEmployee ? __('لوحة الموظف') : __('لوحة المدير') }}</a>
         @endif
     </div>
 </nav>

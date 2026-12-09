@@ -165,7 +165,7 @@
             <div class="col-md-6">
                 <div class="ts-product-card p-3">
                     <div class="d-flex justify-content-between mb-1">
-                        <strong class="small">{{ $review->user->name }}</strong>
+                        <strong class="small">{{ $review->user->first_name }}</strong>
                         <span>
                             @for ($i = 1; $i <= 5; $i++)
                                 <i class="bi {{ $i <= $review->rating ? 'bi-star-fill' : 'bi-star' }}" style="color: var(--ts-gold); font-size:.8rem;"></i>
@@ -227,7 +227,7 @@
                     <i class="bi bi-question-circle text-warning"></i>
                     <div>
                         <p class="small fw-bold mb-1">{{ $question->question }}</p>
-                        <span class="text-muted" style="font-size:.72rem;">{{ $question->user->name }}</span>
+                        <span class="text-muted" style="font-size:.72rem;">{{ $question->user->first_name }}</span>
                     </div>
                 </div>
                 @if (auth()->check() && (auth()->id() === $question->user_id || auth()->user()->isAdmin()))
@@ -247,7 +247,7 @@
                         <i class="bi {{ $answer->is_seller_answer ? 'bi-shop' : 'bi-person' }}"
                             style="font-size:.8rem; color:{{ $answer->is_seller_answer ? 'var(--ts-emerald)' : 'var(--ts-muted)' }};"></i>
                         <strong style="font-size:.75rem; color:{{ $answer->is_seller_answer ? 'var(--ts-emerald)' : 'var(--ts-muted)' }};">
-                            {{ $answer->is_seller_answer ? 'البائع' : $answer->user->name }}
+                            {{ $answer->is_seller_answer ? 'البائع' : $answer->user->first_name }}
                         </strong>
                     </div>
                     <p class="small mb-0">{{ $answer->answer }}</p>

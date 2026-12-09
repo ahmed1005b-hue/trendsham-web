@@ -16,7 +16,8 @@ class TwoFactorService
     /** هل يجب على هذا المستخدم إعداد التحقق بخطوتين قبل دخول لوحته؟ */
     public static function requiredFor(User $user): bool
     {
-        return $user->role === 'admin' && config('security.admin_two_factor_required', true);
+        return in_array($user->role, ['admin', 'employee'], true)
+            && config('security.admin_two_factor_required', true);
     }
 
     public function qrSvg(User $user, string $secret): string

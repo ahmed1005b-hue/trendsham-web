@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\SellerProfile;
 use App\Models\User;
+use App\Returns\Models\ReturnEvent;
 use App\Returns\Models\ReturnRequest;
 use App\Returns\ReturnService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,7 +30,7 @@ class CustomerReturnWebTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Storage::fake('public');
+        Storage::fake(ReturnEvent::PHOTO_DISK);
         $this->customer = $this->customer();
         $this->order = $this->order($this->customer, 3_000_000);
         $this->line = $this->order->items()->first();
@@ -63,7 +64,7 @@ class CustomerReturnWebTest extends TestCase
         $this->assertSame('requested', $request->status);
         $this->assertSame(2, (int) $request->items()->first()->quantity);
         $this->assertCount(2, $request->events()->first()->photos);
-        Storage::disk('public')->assertExists($request->events()->first()->photos[0]);
+        Storage::disk(ReturnEvent::PHOTO_DISK)->assertExists($request->events()->first()->photos[0]);
     }
 
     public function test_create_failure_flashes_the_service_message(): void

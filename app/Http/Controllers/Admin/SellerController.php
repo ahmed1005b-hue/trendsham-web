@@ -42,7 +42,8 @@ class SellerController extends Controller
     public function approveEmployee(User $user)
     {
         abort_unless($user->role === 'employee' && $user->employee_status === 'pending', 404);
-        $user->update(['employee_status' => 'approved', 'status' => 'active']);
+        // يبدأ بلا أقسام حتى يختارها المدير من صفحة الفريق
+        $user->forceFill(['employee_status' => 'approved', 'status' => 'active', 'employee_permissions' => []])->save();
 
         return back()->with('success', 'تمت الموافقة على حساب الموظف.');
     }

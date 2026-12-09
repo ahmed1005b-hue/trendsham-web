@@ -10,6 +10,7 @@ use App\Models\AppNotification;
 use App\Models\Order;
 use App\Models\User;
 use App\Referrals\Models\Referral;
+use App\Returns\Models\ReturnItem;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -136,6 +137,25 @@ class ReferralService
 
             $referral->update(['status' => Referral::REVERSED]);
         });
+    }
+
+    /**
+     * إرجاع جزئي نزّل ما احتفظ به العميل تحت الحد الأدنى لطلب المكافأة: تُسحب كما في الإرجاع الكامل
+     * (وإلا يطلب فوق الحد، يأخذ المكافأة، ثم يُرجع أغلب الطلب).
+     */
+    public function reverseIfKeptBelowMinimum(Order $order): void
+    {
+        if (! Referral::where('order_id', $order->id)->where('status', Referral::REWARDED)->exists()) {
+            return;
+        }
+
+        $returned = (int) ReturnItem::whereNotNull('settled_at')
+            ->whereHas('orderItem', fn ($query) => $query->where('order_id', $order->id))
+            ->sum('refund_amount');
+
+        if ($this->calc->paidBase($order) - $returned < self::minOrder()) {
+            $this->reverseForCancelledOrder($order);
+        }
     }
 
     /**

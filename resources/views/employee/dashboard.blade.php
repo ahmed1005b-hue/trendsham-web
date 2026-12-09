@@ -9,6 +9,7 @@
         <div class="d-flex gap-2">
             <a href="{{ route('notifications.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-bell" aria-hidden="true"></i> {{ __('الإشعارات') }}</a>
             <a href="{{ route('profile.edit') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-person-circle" aria-hidden="true"></i> {{ __('ملفي الشخصي') }}</a>
+            <a href="{{ route('admin.security.two-factor') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-shield-lock" aria-hidden="true"></i> {{ __('أمان الحساب') }}</a>
             <form method="POST" action="{{ route('logout') }}">@csrf<button class="btn btn-outline-secondary btn-sm">{{ __('تسجيل الخروج') }}</button></form>
         </div>
     </div>
@@ -18,6 +19,10 @@
     <p class="text-muted mb-3">{{ __('شغل اليوم: ما ينتظر تصرّفك الآن.') }}</p>
 
     @include('staff._handover-alert')
+
+    @if (auth()->user()->employeeSections() === [])
+        <div class="alert alert-warning" data-no-sections>{{ __('المدير لسا ما حدّدلك أقسام شغلك. احكي معه ليختارها من صفحة الفريق.') }}</div>
+    @endif
 
     <div class="d-flex flex-wrap gap-2 mb-4" data-staff-tools>
         <a href="{{ route('staff.work') }}" class="btn btn-primary btn-sm"><i class="bi bi-list-check me-1" aria-hidden="true"></i>{{ __('شغلي اليوم') }}</a>

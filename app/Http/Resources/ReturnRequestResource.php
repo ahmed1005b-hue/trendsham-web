@@ -55,7 +55,7 @@ class ReturnRequestResource extends JsonResource
                 'label' => __(ReturnRequest::EVENT_LABELS[$event->type] ?? $event->type),
                 'actor_role' => $event->actor_role,
                 'note' => $event->note,
-                'photos' => collect($event->photos ?? [])->map(fn ($path) => asset('storage/'.$path))->values(),
+                'photos' => $event->photoUrls(),
                 'created_at' => $event->created_at?->toIso8601String(),
             ])->values()),
             'refund' => $this->whenLoaded('refund', fn () => $this->refund ? [

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\SellerProfile;
 use App\Models\User;
+use App\Returns\Models\ReturnEvent;
 use App\Returns\Models\ReturnRequest;
 use App\Returns\ReturnService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,7 +30,7 @@ class CreateReturnTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Storage::fake('public');
+        Storage::fake(ReturnEvent::PHOTO_DISK);
         $this->customer = $this->customer();
         $this->order = $this->order($this->customer, 3_000_000);
         $this->line = $this->order->items()->first();
@@ -74,7 +75,7 @@ class CreateReturnTest extends TestCase
         $event = $request->events->first();
         $this->assertSame('requested', $event->type);
         $this->assertCount(1, $event->photos);
-        Storage::disk('public')->assertExists($event->photos[0]);
+        Storage::disk(ReturnEvent::PHOTO_DISK)->assertExists($event->photos[0]);
         $this->assertSame(2, $this->line->heldReturnQuantity());
     }
 
@@ -206,7 +207,7 @@ class CreateReturnTest extends TestCase
         $this->assertRejected('إحدى الصور غير صالحة.', fn () => $this->create([$this->line->id => 1], 'damaged', $photos));
 
         $this->assertSame(0, ReturnRequest::count());
-        $this->assertSame([], Storage::disk('public')->allFiles('returns'));
+        $this->assertSame([], Storage::disk(ReturnEvent::PHOTO_DISK)->allFiles('returns'));
     }
 
     public function test_failed_create_after_upload_deletes_photos(): void
@@ -216,7 +217,7 @@ class CreateReturnTest extends TestCase
         $this->assertRejected('الكمية المطلوبة أكبر من الكمية القابلة للإرجاع.', fn () => $this->create([$this->line->id => 9], 'damaged', $photos));
 
         $this->assertSame(0, ReturnRequest::count());
-        $this->assertSame([], Storage::disk('public')->allFiles('returns'));
+        $this->assertSame([], Storage::disk(ReturnEvent::PHOTO_DISK)->allFiles('returns'));
     }
 
     public function test_seller_is_notified(): void

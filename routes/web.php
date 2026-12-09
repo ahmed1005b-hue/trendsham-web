@@ -68,6 +68,7 @@ use App\Http\Controllers\PageController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicStoreController;
+use App\Http\Controllers\ReturnPhotoController;
 use App\Http\Controllers\ReverseGeocodeController;
 use App\Http\Controllers\SandboxBankController;
 use App\Http\Controllers\SearchController;
@@ -241,11 +242,15 @@ Route::middleware(['auth', 'role:seller', 'seller.store'])->prefix('seller')->na
         ->middleware('throttle:10,1')->name('conversations.send');
 });
 
-// لوحة المدير
-Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('admin.')->group(function () {
+// أمان الحساب (المدير والموظف): إعداد التحقق بخطوتين، يعمل قبل إعداده
+Route::middleware(['auth', 'role:admin,employee'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/security/two-factor', [AdminTwoFactorController::class, 'show'])->name('security.two-factor');
     Route::post('/security/two-factor', [AdminTwoFactorController::class, 'confirm'])->name('security.two-factor.confirm')->middleware('throttle:verify');
     Route::post('/security/two-factor/recovery-codes', [AdminTwoFactorController::class, 'regenerateRecoveryCodes'])->name('security.two-factor.recovery')->middleware('throttle:verify');
+});
+
+// لوحة المدير
+Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('admin.')->group(function () {
 
     Route::get('/dashboard', [AdminDashboard::class, 'index'])->name('dashboard');
     Route::get('/analytics', [AdminDashboard::class, 'analytics'])->name('analytics');
@@ -392,7 +397,7 @@ Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('a
     Route::resource('showcase-slots', ShowcaseSlotAdminController::class)->except(['show']);
 });
 
-Route::middleware(['auth', 'role:employee'])->prefix('employee')->name('employee.')->group(function () {
+Route::middleware(['auth', 'role:employee', 'admin.2fa'])->prefix('employee')->name('employee.')->group(function () {
     Route::get('/dashboard', fn (Request $request, EmployeeWorkload $workload) => view('employee.dashboard', ['counts' => $workload->countsFor($request->user())]))->name('dashboard');
 
     Route::middleware('employee.section:orders')->group(function () {
@@ -632,6 +637,8 @@ Route::get('withdrawals/{withdrawalRequest}/receipt', [AdminWithdrawalController
 
 // صورة إثبات التسليم: رابط موقّع مؤقت يُعطى لمن يرى الطلب فقط (DeliveryProof::photoUrl)
 Route::get('delivery-photos/{shipment}', DeliveryPhotoController::class)->middleware('signed')->name('shipments.delivery-photo');
+// صور المرتجع: خاصة، برابط موقّع مؤقت يُعطى لمن يرى المرتجع (الزبون، البائع، الفريق)
+Route::get('return-photos/{event}/{index}', ReturnPhotoController::class)->middleware('signed')->whereNumber('index')->name('returns.photo');
 
 // البنك التجريبي (يعمل فقط خارج production — راجع SandboxGateway::enabled)
 Route::middleware('auth')->prefix('sandbox-bank')->name('payments.sandbox.')->group(function () {

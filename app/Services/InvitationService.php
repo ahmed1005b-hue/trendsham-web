@@ -39,7 +39,8 @@ class InvitationService
                     : SellerProfile::create(['user_id' => $user->id, 'store_name' => $name, 'status' => 'approved']);
                 $user->update(['role' => 'seller']);
             } else {
-                $user->update(['role' => 'employee', 'employee_status' => 'approved', 'status' => 'active']);
+                // الموظف الجديد يبدأ بلا أقسام: المدير يختار له أقسامه من صفحة الفريق
+                $user->forceFill(['role' => 'employee', 'employee_status' => 'approved', 'status' => 'active', 'employee_permissions' => []])->save();
             }
 
             $locked->update(['accepted_at' => now(), 'accepted_by' => $user->id]);

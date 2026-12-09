@@ -4,14 +4,18 @@ namespace App\Showcases;
 
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\LedgerService;
+use App\Services\PayoutService;
 use Illuminate\Support\Facades\DB;
 
 class WalletBridge implements ShowcaseWallet
 {
+    /** المتاح للدفع: مثل المتاح للسحب (بلا أرباح مدة الإرجاع ولا طلبات سحب معلّقة). */
     public function balance(User $seller): float
     {
         $profile = $seller->sellerProfile ?? $seller->sellerProfile()->first();
-        return (float) ($profile?->wallet?->balance ?? 0) / 100;
+
+        return $profile ? app(PayoutService::class)->available($profile) / 100 : 0.0;
     }
 
     public function debit(User $seller, float $amount, string $reason, array $meta = []): void
@@ -19,14 +23,15 @@ class WalletBridge implements ShowcaseWallet
         DB::transaction(function () use ($seller, $amount, $reason, $meta) {
             $profile = $seller->sellerProfile ?? $seller->sellerProfile()->first();
             $wallet = $profile?->walletOrCreate();
-            if (!$wallet) {
+            if (! $wallet) {
                 throw new InsufficientBalanceException('لا توجد محفظة للبائع');
             }
 
             $wallet = Wallet::whereKey($wallet->id)->lockForUpdate()->firstOrFail();
             $amountInCents = (int) round($amount * 100);
 
-            if ($wallet->balance < $amountInCents) {
+            // أرباح مدة الإرجاع وطلبات السحب المعلّقة لا تُصرف على مساحات العرض
+            if (app(PayoutService::class)->available($profile) < $amountInCents) {
                 throw new InsufficientBalanceException('رصيد المحفظة غير كافٍ');
             }
 
@@ -34,7 +39,7 @@ class WalletBridge implements ShowcaseWallet
 
             // قيد الدفتر: رسوم مساحة عرض (idempotent عبر showcase+id)
             if (($meta['showcase_id'] ?? null) && $reason === 'showcase_booking') {
-                app(\App\Services\LedgerService::class)->showcaseFee(
+                app(LedgerService::class)->showcaseFee(
                     $seller->id,
                     $amount,
                     "رسوم حجز مساحة عرض #{$meta['showcase_id']}",
@@ -49,7 +54,7 @@ class WalletBridge implements ShowcaseWallet
         DB::transaction(function () use ($seller, $amount, $reason, $meta) {
             $profile = $seller->sellerProfile ?? $seller->sellerProfile()->first();
             $wallet = $profile?->walletOrCreate();
-            if (!$wallet) {
+            if (! $wallet) {
                 return;
             }
 
@@ -60,7 +65,7 @@ class WalletBridge implements ShowcaseWallet
 
             // قيد الدفتر: استرجاع رسوم مساحة عرض (idempotent عبر showcase_refund+id)
             if (($meta['showcase'] ?? null) && $reason === 'showcase_refund') {
-                app(\App\Services\LedgerService::class)->showcaseRefund(
+                app(LedgerService::class)->showcaseRefund(
                     $seller->id,
                     $amount,
                     "استرجاع رسوم مساحة عرض #{$meta['showcase']}",
@@ -73,9 +78,10 @@ class WalletBridge implements ShowcaseWallet
     private function txExtra(array $meta): array
     {
         $note = $meta['note'] ?? null;
-        if (!$note && !empty($meta)) {
+        if (! $note && ! empty($meta)) {
             $note = json_encode($meta, JSON_UNESCAPED_UNICODE);
         }
+
         return array_filter([
             'note' => $note,
         ]);

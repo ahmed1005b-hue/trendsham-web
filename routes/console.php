@@ -62,6 +62,9 @@ Schedule::command('reviews:remind')->dailyAt('18:00')->withoutOverlapping();
 // نسخة احتياطية يومية من قاعدة البيانات (تُحفظ 14 يوماً)
 Schedule::command('db:backup')->dailyAt('03:30')->withoutOverlapping();
 
+// رموز دخول التطبيق المنتهية (حساب ما استُعمل 90 يوماً، أو وضع الدعم) تُحذف
+Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('04:15');
+
 // تذكير أسبوعي للمتاجر التي عليها دين للمنصة (عمولات طلبات حصّلت ثمنها بنفسها)
 Schedule::command('sellers:remind-debts')->weeklyOn(6, '11:00');
 // تنبيه يومي لكل متجر بطروده التي لم يشحنها بعد مضي ثلاثة أيام

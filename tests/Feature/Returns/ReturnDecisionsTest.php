@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\SellerProfile;
 use App\Models\User;
+use App\Returns\Models\ReturnEvent;
 use App\Returns\Models\ReturnRequest;
 use App\Returns\ReturnNotifier;
 use App\Returns\ReturnService;
@@ -36,7 +37,7 @@ class ReturnDecisionsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Storage::fake('public');
+        Storage::fake(ReturnEvent::PHOTO_DISK);
         $this->customer = $this->customer();
         $this->admin = User::factory()->create(['role' => 'admin']);
         $this->order = $this->order($this->customer, 5_000_000);
@@ -130,7 +131,7 @@ class ReturnDecisionsTest extends TestCase
         $this->assertSame('escalated', $request->status);
         $event = $request->events()->latest('id')->first();
         $this->assertSame(['customer', 'disputed'], [$event->actor_role, $event->type]);
-        Storage::disk('public')->assertExists($event->photos[0]);
+        Storage::disk(ReturnEvent::PHOTO_DISK)->assertExists($event->photos[0]);
         $this->assertTrue(AppNotification::where('user_id', $this->seller->user_id)->where('type', 'return_disputed')->exists());
     }
 
@@ -140,7 +141,7 @@ class ReturnDecisionsTest extends TestCase
 
         $this->assertIllegal(fn () => $this->service()->dispute($this->customer, $request, 'x', [UploadedFile::fake()->image('a.jpg', 300, 300)]));
 
-        $this->assertSame([], Storage::disk('public')->allFiles('returns'));
+        $this->assertSame([], Storage::disk(ReturnEvent::PHOTO_DISK)->allFiles('returns'));
     }
 
     public function test_dispute_after_window_is_refused(): void

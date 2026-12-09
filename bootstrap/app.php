@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureEmployeeSection;
 use App\Http\Middleware\EnsureSellerHasStore;
 use App\Http\Middleware\EnsureTwoFactorSetup;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\ExtendAppToken;
 use App\Http\Middleware\ForceUtf8;
 use App\Http\Middleware\GuardApiSupportAccess;
 use App\Http\Middleware\GuardSupportAccess;
@@ -38,7 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // GuardSupportAccess أخيراً: يحرس جلسة «وضع الدعم» (موظف في لوحة متجر بإذن البائع) مع كل طلب
         $middleware->appendToGroup('web', [ForceUtf8::class, SetLocale::class, 'throttle:writes', GuardSupportAccess::class]);
         // GuardApiSupportAccess: يحرس توكن «وضع الدعم» في التطبيق (موظف في لوحة متجر بإذن البائع)
-        $middleware->appendToGroup('api', [ForceUtf8::class, SetApiLocale::class, 'throttle:api', 'throttle:writes', GuardApiSupportAccess::class]);
+        $middleware->appendToGroup('api', [ForceUtf8::class, SetApiLocale::class, 'throttle:api', 'throttle:writes', GuardApiSupportAccess::class, ExtendAppToken::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // تجاوز حد المحاولات: رسالة واضحة بلغة المستخدم بدل «Too Many Attempts.»
